@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 package fleetctl
 
 import (
@@ -11,7 +13,6 @@ import (
 	"strings"
 	"time"
 
-	eefleetctl "github.com/fleetdm/fleet/v4/ee/fleetctl"
 	"github.com/fleetdm/fleet/v4/orbit/pkg/packaging"
 	"github.com/fleetdm/fleet/v4/orbit/pkg/update"
 	"github.com/fleetdm/fleet/v4/pkg/filepath_windows"
@@ -33,7 +34,7 @@ func packageCommand() *cli.Command {
 		Aliases:     nil,
 		Usage:       "Create a fleetd agent",
 		Description: "An easy way to create fully boot-strapped installer packages for Windows, macOS, or Linux",
-		Flags: []cli.Flag{
+		Flags: append([]cli.Flag{
 			&cli.StringFlag{
 				Name:     "type",
 				Usage:    "Type of package to build",
@@ -197,7 +198,6 @@ func packageCommand() *cli.Command {
 				EnvVars:     []string{"FLEETCTL_NATIVE_TOOLING"},
 				Destination: &opt.NativeTooling,
 			},
-			eefleetctl.LocalWixDirFlag(&opt.LocalWixDir),
 			&cli.StringFlag{
 				Name:        "macos-devid-pem-content",
 				Usage:       "Dev ID certificate keypair content in PEM format",
@@ -278,7 +278,7 @@ func packageCommand() *cli.Command {
 				EnvVars:     []string{"FLEETCTL_FLEET_MANAGED_HOST_IDENTITY_CERTIFICATE"},
 				Destination: &opt.FleetManagedHostIdentityCertificate,
 			},
-		},
+		}, extensionPackageFlags(&opt)...),
 		Action: func(c *cli.Context) error {
 			if opt.FleetURL != "" || opt.EnrollSecret != "" {
 				if opt.FleetURL == "" || opt.EnrollSecret == "" {

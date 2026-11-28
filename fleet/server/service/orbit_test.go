@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 package service
 
 import (
@@ -14,7 +16,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/WatchBeam/clock"
-	hostidentity_types "github.com/fleetdm/fleet/v4/ee/pkg/hostidentity/types"
 	shared_mdm "github.com/fleetdm/fleet/v4/pkg/mdm"
 	"github.com/fleetdm/fleet/v4/pkg/optjson"
 	activity_api "github.com/fleetdm/fleet/v4/server/activity/api"
@@ -2712,7 +2713,7 @@ func newEnrollOrbitEUATestService(
 	ds.VerifyEnrollSecretFunc = func(ctx context.Context, secret string) (*fleet.EnrollSecret, error) {
 		return &fleet.EnrollSecret{Secret: secret}, nil
 	}
-	ds.GetHostIdentityCertByNameFunc = func(ctx context.Context, name string) (*hostidentity_types.HostIdentityCertificate, error) {
+	ds.GetHostIdentityCertByNameFunc = func(ctx context.Context, name string) (*fleet.HostIdentityCertificate, error) {
 		return nil, nil
 	}
 	ds.AppConfigFunc = func(ctx context.Context) (*fleet.AppConfig, error) {
@@ -2863,7 +2864,7 @@ func TestEnrollOrbitIncrementsReportsHostCount(t *testing.T) {
 	ds.VerifyEnrollSecretFunc = func(ctx context.Context, secret string) (*fleet.EnrollSecret, error) {
 		return &fleet.EnrollSecret{Secret: secret}, nil
 	}
-	ds.GetHostIdentityCertByNameFunc = func(ctx context.Context, name string) (*hostidentity_types.HostIdentityCertificate, error) {
+	ds.GetHostIdentityCertByNameFunc = func(ctx context.Context, name string) (*fleet.HostIdentityCertificate, error) {
 		return nil, nil
 	}
 	ds.AppConfigFunc = func(ctx context.Context) (*fleet.AppConfig, error) {

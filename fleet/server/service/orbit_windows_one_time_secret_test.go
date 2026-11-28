@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 package service
 
 import (
@@ -6,7 +8,6 @@ import (
 	"testing"
 	"time"
 
-	hostidentity_types "github.com/fleetdm/fleet/v4/ee/pkg/hostidentity/types"
 	"github.com/fleetdm/fleet/v4/server/config"
 	"github.com/fleetdm/fleet/v4/server/fleet"
 	"github.com/fleetdm/fleet/v4/server/mock"
@@ -39,7 +40,7 @@ func TestEnrollOrbitWindowsOneTimeSecretLink(t *testing.T) {
 		ds.EnrollOrbitFunc = func(ctx context.Context, opts ...fleet.DatastoreEnrollOrbitOption) (*fleet.Host, error) {
 			return &fleet.Host{ID: 42, UUID: "host-uuid-1", Platform: "windows"}, nil
 		}
-		ds.GetHostIdentityCertByNameFunc = func(ctx context.Context, name string) (*hostidentity_types.HostIdentityCertificate, error) {
+		ds.GetHostIdentityCertByNameFunc = func(ctx context.Context, name string) (*fleet.HostIdentityCertificate, error) {
 			return nil, newNotFoundError()
 		}
 		ds.AppConfigFunc = func(ctx context.Context) (*fleet.AppConfig, error) {

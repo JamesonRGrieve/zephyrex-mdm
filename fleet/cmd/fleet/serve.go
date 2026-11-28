@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 package main
 
 import (
@@ -26,18 +28,6 @@ import (
 	"github.com/WatchBeam/clock"
 	"github.com/e-dard/netbug"
 	"github.com/fleetdm/fleet/v4/cmd/fleetctl/fleetctl"
-	"github.com/fleetdm/fleet/v4/ee/server/licensing"
-	ee_android "github.com/fleetdm/fleet/v4/ee/server/mdm/android"
-	"github.com/fleetdm/fleet/v4/ee/server/scim"
-	eeservice "github.com/fleetdm/fleet/v4/ee/server/service"
-	"github.com/fleetdm/fleet/v4/ee/server/service/condaccess"
-	"github.com/fleetdm/fleet/v4/ee/server/service/digicert"
-	"github.com/fleetdm/fleet/v4/ee/server/service/ejbca"
-	"github.com/fleetdm/fleet/v4/ee/server/service/est"
-	"github.com/fleetdm/fleet/v4/ee/server/service/googlecas"
-	"github.com/fleetdm/fleet/v4/ee/server/service/hostidentity"
-	"github.com/fleetdm/fleet/v4/ee/server/service/hostidentity/httpsig"
-	"github.com/fleetdm/fleet/v4/ee/server/service/scep"
 	"github.com/fleetdm/fleet/v4/pkg/fleethttp"
 	"github.com/fleetdm/fleet/v4/pkg/mdm/profilevalidation"
 	"github.com/fleetdm/fleet/v4/pkg/str"
@@ -69,6 +59,8 @@ import (
 	"github.com/fleetdm/fleet/v4/server/datastore/s3"
 	"github.com/fleetdm/fleet/v4/server/dev_mode"
 	"github.com/fleetdm/fleet/v4/server/errorstore"
+	"github.com/fleetdm/fleet/v4/server/extension"
+	"github.com/fleetdm/fleet/v4/server/extension/premium"
 	"github.com/fleetdm/fleet/v4/server/fleet"
 	"github.com/fleetdm/fleet/v4/server/health"
 	"github.com/fleetdm/fleet/v4/server/launcher"
@@ -547,9 +539,9 @@ func runServeCmd(cmd *cobra.Command, configManager configpkg.Manager, debug, dev
 	googleConditionalAccess := service.NewGoogleConditionalAccessClient(config.GoogleConditionalAccess.ProxyURI, logger)
 
 	eh := errorstore.NewHandler(ctx, redisPool, logger, config.Logging.ErrorRetentionPeriod)
-	scepConfigMgr := scep.NewSCEPConfigService(logger, nil)
-	digiCertService := digicert.NewService(digicert.WithLogger(logger))
-	ejbcaService := ejbca.NewService(ejbca.WithLogger(logger))
+	scepConfigMgr := extension.SCEPConfigService(logger)
+	digiCertService := extension.DigiCertService(logger)
+	ejbcaService := extension.EJBCAService(logger)
 	ctx = ctxerr.NewContext(ctx, eh)
 
 	// Declare svc early so the closure below can capture it.
@@ -574,13 +566,11 @@ func runServeCmd(cmd *cobra.Command, configManager configpkg.Manager, debug, dev
 	if err != nil {
 		initFatal(err, "initializing android service")
 	}
-	eeAndroidSvc, err := ee_android.NewService(
-		androidSvc,
-		ds,
-		ds,
-		android_service.NewAMAPIClient(ctx, logger, config.License.Key),
-		logger,
-	)
+	eeAndroidSvc, err := premium.WrapAndroidService(androidSvc, premium.AndroidServiceDeps{
+		Datastore:   ds,
+		AMAPIClient: android_service.NewAMAPIClient(ctx, logger, config.License.Key),
+		Logger:      logger,
+	})
 	if err != nil {
 		initFatal(err, "initializing ee android service")
 	}
@@ -634,8 +624,8 @@ func runServeCmd(cmd *cobra.Command, configManager configpkg.Manager, debug, dev
 	var stagedUploadStore fleet.StagedUploadStore
 	var distributedLock fleet.Lock
 	if license.IsPremium() {
-		hydrantService := est.NewService(est.WithLogger(logger))
-		googleCASService := googlecas.NewService(googlecas.WithLogger(logger))
+		hydrantService := extension.ESTService(logger)
+		googleCASService := extension.GoogleCASService(logger)
 		profileMatcher := apple_mdm.NewProfileMatcher(redisPool)
 		var stores softwareInstallerStores
 		switch softwareInstallersBackend {
@@ -652,33 +642,32 @@ func runServeCmd(cmd *cobra.Command, configManager configpkg.Manager, debug, dev
 		stagedUploadStore = stores.stagedUpload
 
 		distributedLock = redis_lock.NewLock(redisPool)
-		svc, err = eeservice.NewService(
-			svc,
-			ds,
-			logger,
-			config,
-			mailService,
-			clock.C,
-			depStorage,
-			apple_mdm.NewMDMAppleCommander(mdmStorage, mdmPushService),
-			ssoSessionStore,
-			profileMatcher,
-			softwareInstallStore,
-			bootstrapPackageStore,
-			softwareTitleIconStore,
-			stagedUploadStore,
-			distributedLock,
-			redis_key_value.New(redisPool),
-			redis_install_attempts.New(redisPool, redis_install_attempts.SoftwareInstallerPrefix),
-			scepConfigMgr,
-			digiCertService,
-			ejbcaService,
-			androidSvc,
-			hydrantService,
-			googleCASService,
-			psso.NewRedisNonceStore(redisPool),
-			msgraph.NewClient,
-		)
+		svc, err = premium.WrapService(svc, premium.ServiceDeps{
+			Datastore:              ds,
+			Logger:                 logger,
+			Config:                 config,
+			MailService:            mailService,
+			Clock:                  clock.C,
+			DEPStorage:             depStorage,
+			AppleCommander:         apple_mdm.NewMDMAppleCommander(mdmStorage, mdmPushService),
+			SSOSessionStore:        ssoSessionStore,
+			ProfileMatcher:         profileMatcher,
+			SoftwareInstallStore:   softwareInstallStore,
+			BootstrapPackageStore:  bootstrapPackageStore,
+			SoftwareTitleIconStore: softwareTitleIconStore,
+			StagedUploadStore:      stagedUploadStore,
+			DistributedLock:        distributedLock,
+			KeyValueStore:          redis_key_value.New(redisPool),
+			InstallAttempts:        redis_install_attempts.New(redisPool, redis_install_attempts.SoftwareInstallerPrefix),
+			SCEPConfigService:      scepConfigMgr,
+			DigiCertService:        digiCertService,
+			EJBCAService:           ejbcaService,
+			AndroidService:         androidSvc,
+			ESTService:             hydrantService,
+			GoogleCASService:       googleCASService,
+			PSSONonceStore:         psso.NewRedisNonceStore(redisPool),
+			NewMSGraphClient:       msgraph.NewClient,
+		})
 		if err != nil {
 			initFatal(err, "initial Fleet Premium service")
 		}
@@ -869,7 +858,7 @@ func runServeCmd(cmd *cobra.Command, configManager configpkg.Manager, debug, dev
 
 	var httpSigVerifier func(http.Handler) http.Handler
 	if license.IsPremium() {
-		httpSigVerifier, err = httpsig.Middleware(ds, config.Auth.RequireHTTPMessageSignature, logger.With("component", "http-sig-verifier"))
+		httpSigVerifier, err = premium.HTTPSigMiddleware(ds, config.Auth.RequireHTTPMessageSignature, logger.With("component", "http-sig-verifier"))
 		if err != nil {
 			initFatal(err, "initializing HTTP signature verifier")
 		}
@@ -909,9 +898,9 @@ func runServeCmd(cmd *cobra.Command, configManager configpkg.Manager, debug, dev
 		}
 
 		// SCIM endpoints are served by a prefix-mounted handler (see
-		// scim.RegisterSCIM) that gorilla/mux can't introspect, so surface
+		// premium.RegisterSCIM) that gorilla/mux can't introspect, so surface
 		// their routes to the validator explicitly.
-		if err := apiendpoints.Validate(apiHandler, scim.RegisterValidationRoutes); err != nil {
+		if err := apiendpoints.Validate(apiHandler, premium.SCIMValidationRoutes()...); err != nil {
 			panic(fmt.Sprintf("error initializing API endpoints: %v", err))
 		}
 		apiHandler = service.WithMDMSSOCallbackRedirect(svc, logger, apiHandler)
@@ -1090,16 +1079,16 @@ func runServeCmd(cmd *cobra.Command, configManager configpkg.Manager, debug, dev
 		if err = service.RegisterSCEPProxy(rootMux, ds, logger, nil, &config); err != nil {
 			initFatal(err, "setup SCEP proxy")
 		}
-		if err = scim.RegisterSCIM(rootMux, ds, svc, logger, &config); err != nil {
+		if err = premium.RegisterSCIM(rootMux, ds, svc, logger, &config); err != nil {
 			initFatal(err, "setup SCIM")
 		}
 		// Host identify and conditional access SCEP feature only works if a private key has been set up
-		if len(config.Server.PrivateKey) > 0 {
+		if len(config.Server.PrivateKey) > 0 && premium.HasHostIdentitySCEP() {
 			hostIdentitySCEPDepot, err := mds.NewHostIdentitySCEPDepot(logger.With("component", "host-id-scep-depot"), &config)
 			if err != nil {
 				initFatal(err, "setup host identity SCEP depot")
 			}
-			if err = hostidentity.RegisterSCEP(rootMux, hostIdentitySCEPDepot, ds, logger, &config); err != nil {
+			if err = premium.RegisterHostIdentitySCEP(rootMux, hostIdentitySCEPDepot, ds, logger, &config); err != nil {
 				initFatal(err, "setup host identity SCEP")
 			}
 
@@ -1108,15 +1097,15 @@ func runServeCmd(cmd *cobra.Command, configManager configpkg.Manager, debug, dev
 			if err != nil {
 				initFatal(err, "setup conditional access SCEP depot")
 			}
-			if err = condaccess.RegisterSCEP(ctx, rootMux, condAccessSCEPDepot, ds, logger, &config); err != nil {
+			if err = premium.RegisterConditionalAccessSCEP(ctx, rootMux, condAccessSCEPDepot, ds, logger, &config); err != nil {
 				initFatal(err, "setup conditional access SCEP")
 			}
 
 			// Conditional Access IdP (Okta)
-			if err = condaccess.RegisterIdP(rootMux, ds, logger, &config, limiterStore); err != nil {
+			if err = premium.RegisterConditionalAccessIdP(rootMux, ds, logger, &config, limiterStore); err != nil {
 				initFatal(err, "setup conditional access IdP")
 			}
-		} else {
+		} else if len(config.Server.PrivateKey) == 0 {
 			logger.WarnContext(ctx,
 				"Host identity and conditional access SCEP is not available because no server private key has been set up.")
 		}
@@ -1578,7 +1567,7 @@ func initLicense(config *configpkg.FleetConfig, devLicense, devExpiredLicense bo
 		// An expired license key
 		config.License.Key = "eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJGbGVldCBEZXZpY2UgTWFuYWdlbWVudCBJbmMuIiwiZXhwIjoxNjI5NzYzMjAwLCJzdWIiOiJEZXYgbGljZW5zZSAoZXhwaXJlZCkiLCJkZXZpY2VzIjo1MDAwMDAsIm5vdGUiOiJUaGlzIGxpY2Vuc2UgaXMgdXNlZCB0byBmb3IgZGV2ZWxvcG1lbnQgcHVycG9zZXMuIiwidGllciI6ImJhc2ljIiwiaWF0IjoxNjI5OTA0NzMyfQ.AOppRkl1Mlc_dYKH9zwRqaTcL0_bQzs7RM3WSmxd3PeCH9CxJREfXma8gm0Iand6uIWw8gHq5Dn0Ivtv80xKvQ"
 	}
-	return licensing.LoadLicense(config.License.Key)
+	return extension.LoadLicense(config.License.Key)
 }
 
 // basicAuthHandler wraps the given handler behind HTTP Basic Auth.

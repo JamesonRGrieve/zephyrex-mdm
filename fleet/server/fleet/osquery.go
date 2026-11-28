@@ -1,10 +1,10 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 package fleet
 
 import (
 	"errors"
 	"time"
-
-	"github.com/fleetdm/fleet/v4/ee/pkg/hostidentity/types"
 )
 
 // OsqueryDistributedQueryResults represents the format of the results of an
@@ -84,7 +84,7 @@ type DatastoreEnrollOsqueryConfig struct {
 	NodeKey        string
 	TeamID         *uint
 	Cooldown       time.Duration
-	IdentityCert   *types.HostIdentityCertificate
+	IdentityCert   *HostIdentityCertificate
 
 	// OneTimeEnrollSecretID is set when the agent presented a one-time enroll
 	// secret; the enrollment consumes it for the osquery plane.
@@ -177,7 +177,7 @@ func WithEnrollOsqueryRejectSharedSecretForWindowsMDMHosts(reject bool) Datastor
 	}
 }
 
-func WithEnrollOsqueryIdentityCert(identityCert *types.HostIdentityCertificate) DatastoreEnrollOsqueryOption {
+func WithEnrollOsqueryIdentityCert(identityCert *HostIdentityCertificate) DatastoreEnrollOsqueryOption {
 	return func(c *DatastoreEnrollOsqueryConfig) {
 		c.IdentityCert = identityCert
 	}

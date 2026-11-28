@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 //go:debug x509negativeserial=1
 package main
 
@@ -31,9 +33,6 @@ import (
 	"time"
 
 	fleetclient "github.com/fleetdm/fleet/v4/client"
-	"github.com/fleetdm/fleet/v4/ee/orbit/pkg/hostidentity"
-	httpsigproxy "github.com/fleetdm/fleet/v4/ee/orbit/pkg/httpsigproxy"
-	"github.com/fleetdm/fleet/v4/ee/orbit/pkg/securehw"
 	"github.com/fleetdm/fleet/v4/orbit/pkg/augeas"
 	"github.com/fleetdm/fleet/v4/orbit/pkg/autopilot"
 	"github.com/fleetdm/fleet/v4/orbit/pkg/bitlocker"
@@ -48,6 +47,7 @@ import (
 	"github.com/fleetdm/fleet/v4/orbit/pkg/logging"
 	"github.com/fleetdm/fleet/v4/orbit/pkg/luks"
 	"github.com/fleetdm/fleet/v4/orbit/pkg/managedaccount"
+	"github.com/fleetdm/fleet/v4/orbit/pkg/orbitext"
 	"github.com/fleetdm/fleet/v4/orbit/pkg/osquery"
 	"github.com/fleetdm/fleet/v4/orbit/pkg/osservice"
 	"github.com/fleetdm/fleet/v4/orbit/pkg/platform"
@@ -1288,27 +1288,26 @@ func orbitAction(c *cli.Context) error {
 		if c.String("host-identifier") == "instance" {
 			commonName = osqueryHostInfo.InstanceID
 		}
-		hostIdentityCredentials, err := hostidentity.Setup(
-			c.Context,
-			c.String("root-dir"),
-			fleetURL+"/api/fleet/orbit/host_identity/scep",
-			c.String("enroll-secret"),
-			commonName,
-			c.String("fleet-certificate"),
-			c.Bool("insecure"),
-			log.Logger,
-			func(reason string) {
+		hostIdentityCredentials, err := orbitext.SetupHostIdentity(c.Context, orbitext.HostIdentityOptions{
+			RootDir:          c.String("root-dir"),
+			SCEPURL:          fleetURL + "/api/fleet/orbit/host_identity/scep",
+			EnrollSecret:     c.String("enroll-secret"),
+			CommonName:       commonName,
+			FleetCertificate: c.String("fleet-certificate"),
+			Insecure:         c.Bool("insecure"),
+			Logger:           log.Logger,
+			Restart: func(reason string) {
 				if orbitClient != nil {
 					orbitClient.TriggerOrbitRestart(reason)
 				}
 			},
-		)
+		})
 		if err != nil {
 			if c.Bool("fleet-desktop") {
 				// Generic error for when the TPM-backed certificate could not be generated.
 				// (e.g. invalid enroll secret, server down).
 				errorMessage := "🔒🚫 Missing Fleet certificate.\nPlease contact your IT admin."
-				if errors.As(err, &securehw.ErrSecureHWUnavailable{}) {
+				if errors.Is(err, orbitext.ErrSecureHWUnavailable) {
 					errorMessage = "🔒🚫 TPM 2.0 device unavailable.\nPlease contact your IT admin."
 				}
 				if err := executeFleetDesktopWithPermanentError(desktopPath, errorMessage); err != nil {
@@ -1323,10 +1322,7 @@ func orbitAction(c *cli.Context) error {
 			"commonName", hostIdentityCredentials.Certificate.Subject.CommonName,
 		).Msg("certificate issued successfully")
 
-		cryptoSigner, err := hostIdentityCredentials.SecureHWKey.HTTPSigner()
-		if err != nil {
-			return fmt.Errorf("error getting secure HW backed signer: %w", err)
-		}
+		cryptoSigner := hostIdentityCredentials.Signer
 
 		// Get serial number as hex string
 		certSN := strings.ToUpper(hostIdentityCredentials.Certificate.SerialNumber.Text(16))
@@ -1334,9 +1330,9 @@ func orbitAction(c *cli.Context) error {
 		// Get ECC algorithm for signing.
 		var signingAlgorithm httpsig.Algorithm
 		switch v := cryptoSigner.ECCAlgorithm(); v {
-		case securehw.ECCAlgorithmP256:
+		case orbitext.ECCAlgorithmP256:
 			signingAlgorithm = httpsig.Algo_ECDSA_P256_SHA256
-		case securehw.ECCAlgorithmP384:
+		case orbitext.ECCAlgorithmP384:
 			signingAlgorithm = httpsig.Algo_ECDSA_P384_SHA384
 		default:
 			return fmt.Errorf("invalid ECC algorithm: %v", v)
@@ -1348,7 +1344,7 @@ func orbitAction(c *cli.Context) error {
 		}
 
 		proxyDirectory := filepath.Join(c.String("root-dir"), "proxy")
-		proxy, err := httpsigproxy.NewProxy(proxyDirectory, fleetURL, c.String("fleet-certificate"), c.Bool("insecure"), httpSigner)
+		proxy, err := orbitext.NewSigningProxy(proxyDirectory, fleetURL, c.String("fleet-certificate"), c.Bool("insecure"), httpSigner)
 		if err != nil {
 			return fmt.Errorf("create TLS proxy: %w", err)
 		}
@@ -1356,7 +1352,7 @@ func orbitAction(c *cli.Context) error {
 		addSubsystem(&g, "httpsig localhost proxy", &wrapSubsystem{
 			execute: func() error {
 				log.Info().
-					Str("addr", proxy.ParsedURL.String()).
+					Str("addr", proxy.URL().String()).
 					Str("target", fleetURL).
 					Msg("httpsig localhost proxy")
 				return proxy.Serve()
@@ -1374,10 +1370,10 @@ func orbitAction(c *cli.Context) error {
 		hostIdentityCertificatePath = hostIdentityCredentials.CertificatePath
 
 		options = append(options,
-			osquery.WithFlags(osquery.FleetFlags(osqueryVersion, proxy.ParsedURL)),
+			osquery.WithFlags(osquery.FleetFlags(osqueryVersion, proxy.URL())),
 
 			// This is overriding the previous set of --tls_server_certs in osquery.FleetFlags above.
-			osquery.WithFlags([]string{"--tls_server_certs", proxy.CertificatePath}),
+			osquery.WithFlags([]string{"--tls_server_certs", proxy.CertificatePath()}),
 		)
 	}
 

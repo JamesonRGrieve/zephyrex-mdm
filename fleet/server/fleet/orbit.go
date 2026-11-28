@@ -1,10 +1,10 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 package fleet
 
 import (
 	"encoding/json"
 	"reflect"
-
-	"github.com/fleetdm/fleet/v4/ee/pkg/hostidentity/types"
 )
 
 // OrbitConfigNotifications are notifications that the fleet server sends to
@@ -205,7 +205,7 @@ type DatastoreEnrollOrbitConfig struct {
 	HostInfo     OrbitHostInfo
 	OrbitNodeKey string
 	TeamID       *uint
-	IdentityCert *types.HostIdentityCertificate
+	IdentityCert *HostIdentityCertificate
 
 	// OneTimeEnrollSecretID is set when the agent presented a one-time enroll
 	// secret; the enrollment consumes it for the orbit plane.
@@ -259,7 +259,7 @@ func WithEnrollOrbitTeamID(teamID *uint) DatastoreEnrollOrbitOption {
 	}
 }
 
-func WithEnrollOrbitIdentityCert(identityCert *types.HostIdentityCertificate) DatastoreEnrollOrbitOption {
+func WithEnrollOrbitIdentityCert(identityCert *HostIdentityCertificate) DatastoreEnrollOrbitOption {
 	return func(c *DatastoreEnrollOrbitConfig) {
 		c.IdentityCert = identityCert
 	}

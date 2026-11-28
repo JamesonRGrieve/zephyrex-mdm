@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 package service
 
 import (
@@ -11,7 +13,6 @@ import (
 	"testing"
 	"time"
 
-	hostidentity_types "github.com/fleetdm/fleet/v4/ee/pkg/hostidentity/types"
 	activity_api "github.com/fleetdm/fleet/v4/server/activity/api"
 	"github.com/fleetdm/fleet/v4/server/config"
 	"github.com/fleetdm/fleet/v4/server/contexts/ctxdb"
@@ -106,7 +107,7 @@ func newOneTimeEnrollFixtureWithMDM(t *testing.T, setMDM func(*config.MDMConfig)
 		}
 		return nil, newNotFoundError()
 	}
-	ds.GetHostIdentityCertByNameFunc = func(ctx context.Context, name string) (*hostidentity_types.HostIdentityCertificate, error) {
+	ds.GetHostIdentityCertByNameFunc = func(ctx context.Context, name string) (*fleet.HostIdentityCertificate, error) {
 		return nil, newNotFoundError()
 	}
 	ds.AppConfigFunc = func(ctx context.Context) (*fleet.AppConfig, error) {
@@ -248,8 +249,8 @@ func TestEnrollOrbitWithOneTimeEnrollSecret(t *testing.T) {
 			t.Run(plane, func(t *testing.T) {
 				f := newOneTimeEnrollFixture(t, true)
 				victim := uint(77)
-				f.ds.GetHostIdentityCertByNameFunc = func(ctx context.Context, name string) (*hostidentity_types.HostIdentityCertificate, error) {
-					return &hostidentity_types.HostIdentityCertificate{SerialNumber: 5, HostID: &victim}, nil
+				f.ds.GetHostIdentityCertByNameFunc = func(ctx context.Context, name string) (*fleet.HostIdentityCertificate, error) {
+					return &fleet.HostIdentityCertificate{SerialNumber: 5, HostID: &victim}, nil
 				}
 				var err error
 				if plane == "orbit" {

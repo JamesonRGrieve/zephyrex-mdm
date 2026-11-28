@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 package main
 
 import (
@@ -8,12 +10,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fleetdm/fleet/v4/ee/server/googleworkspace"
 	activity_api "github.com/fleetdm/fleet/v4/server/activity/api"
 	chart_api "github.com/fleetdm/fleet/v4/server/chart/api"
 	"github.com/fleetdm/fleet/v4/server/config"
 	"github.com/fleetdm/fleet/v4/server/cron"
 	"github.com/fleetdm/fleet/v4/server/datastore/mysql"
+	"github.com/fleetdm/fleet/v4/server/extension/premium"
 	"github.com/fleetdm/fleet/v4/server/fleet"
 	acme_api "github.com/fleetdm/fleet/v4/server/mdm/acme/api"
 	"github.com/fleetdm/fleet/v4/server/mdm/android"
@@ -438,7 +440,7 @@ func registerPremiumCrons(ctx context.Context, deps cronSchedulesDeps) {
 	})
 
 	deps.register("failed to register google workspace sync schedule", func() (fleet.CronSchedule, error) {
-		factory := googleworkspace.NewDirectoryFactory(googleworkspace.Limits{
+		factory := premium.GoogleWorkspaceDirectoryFactory(premium.GoogleWorkspaceLimits{
 			MaxUsers:            deps.config.GoogleWorkspace.MaxUsers,
 			MaxGroups:           deps.config.GoogleWorkspace.MaxGroups,
 			MaxGroupMembers:     deps.config.GoogleWorkspace.MaxGroupMembers,

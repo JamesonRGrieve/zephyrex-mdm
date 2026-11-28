@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 package main
 
 import (
@@ -11,8 +13,6 @@ import (
 	"strings"
 	"time"
 
-	eeservice "github.com/fleetdm/fleet/v4/ee/server/service"
-	eewebhooks "github.com/fleetdm/fleet/v4/ee/server/webhooks"
 	"github.com/fleetdm/fleet/v4/server"
 	activity_api "github.com/fleetdm/fleet/v4/server/activity/api"
 	chart_api "github.com/fleetdm/fleet/v4/server/chart/api"
@@ -22,6 +22,7 @@ import (
 	"github.com/fleetdm/fleet/v4/server/contexts/viewer"
 	"github.com/fleetdm/fleet/v4/server/datastore/mysql"
 	"github.com/fleetdm/fleet/v4/server/dev_mode"
+	"github.com/fleetdm/fleet/v4/server/extension/premium"
 	"github.com/fleetdm/fleet/v4/server/fleet"
 	"github.com/fleetdm/fleet/v4/server/mdm"
 	acme_api "github.com/fleetdm/fleet/v4/server/mdm/acme/api"
@@ -319,7 +320,7 @@ func scanVulnerabilities(
 			}
 			mapper := webhooks.NewMapper()
 			if license.IsPremium(automationCtx) {
-				mapper = eewebhooks.NewMapper()
+				mapper = premium.VulnWebhookMapper()
 			}
 			// send recent vulnerabilities via webhook
 			if err := webhooks.TriggerVulnerabilitiesWebhook(
@@ -2664,7 +2665,7 @@ func cronUninstallSoftwareMigration(
 		schedule.WithLogger(logger),
 		schedule.WithRunOnce(true),
 		schedule.WithJob(name, func(ctx context.Context) error {
-			return eeservice.UninstallSoftwareMigration(ctx, ds, softwareInstallStore, logger)
+			return premium.UninstallSoftwareMigration(ctx, ds, softwareInstallStore, logger)
 		}),
 	)
 	return s, nil
@@ -2692,7 +2693,7 @@ func cronUpgradeCodeSoftwareMigration(
 		// ensures it runs a few seconds after Fleet is started
 		schedule.WithDefaultPrevRunCreatedAt(time.Now().Add(priorJobDiff)),
 		schedule.WithJob(name, func(ctx context.Context) error {
-			return eeservice.UpgradeCodeMigration(ctx, ds, softwareInstallStore, logger)
+			return premium.UpgradeCodeMigration(ctx, ds, softwareInstallStore, logger)
 		}),
 	)
 	return s, nil
@@ -2788,7 +2789,7 @@ func newMaintainedAppsAutoUpdateSchedule(
 			workCtx, cancel := context.WithTimeout(ctx, maxRunTime)
 			defer cancel()
 
-			return eeservice.AutoUpdateFleetMaintainedApps(workCtx, ds, softwareInstallStore, logger)
+			return premium.AutoUpdateFleetMaintainedApps(workCtx, ds, softwareInstallStore, logger)
 		}),
 	)
 
@@ -3288,7 +3289,7 @@ func newAppStoreAppConfigurationReconcilerSchedule(
 		schedule.WithJob("reconcile_apple_app_store_app_configurations", func(ctx context.Context) error {
 			workCtx, cancel := context.WithTimeout(ctx, maxRunTime)
 			defer cancel()
-			return eeservice.ReconcileAppStoreAppConfigurations(workCtx, ds, vppInstaller, retryCounter, logger)
+			return premium.ReconcileAppStoreAppConfigurations(workCtx, ds, vppInstaller, retryCounter, logger)
 		}),
 	)
 

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 package calendar
 
 // This package contains common calendar code used by cron and service packages.
@@ -12,8 +14,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fleetdm/fleet/v4/ee/server/calendar"
 	"github.com/fleetdm/fleet/v4/server/config"
+	"github.com/fleetdm/fleet/v4/server/extension"
 	"github.com/fleetdm/fleet/v4/server/fleet"
 )
 
@@ -60,17 +62,16 @@ type PolicyLiteWithMeta struct {
 // calendar provider (rather than an internal Fleet error), along with the HTTP
 // status code (0 if none) and the response body or message to surface.
 func ClassifyRemoteError(err error) (isRemote bool, statusCode int, body string) {
-	return calendar.RemoteError(err)
+	return extension.ClassifyCalendarRemoteError(err)
 }
 
 func CreateUserCalendarFromConfig(ctx context.Context, config *Config, logger *slog.Logger) fleet.UserCalendar {
-	googleCalendarConfig := calendar.GoogleCalendarConfig{
+	return extension.UserCalendar(&extension.UserCalendarConfig{
 		Context:           ctx,
 		IntegrationConfig: &config.GoogleCalendarIntegration,
 		ServerURL:         config.ServerURL,
 		Logger:            logger.With("component", "google_calendar"),
-	}
-	return calendar.NewGoogleCalendar(&googleCalendarConfig)
+	})
 }
 
 func GenerateCalendarEventBody(ctx context.Context, ds fleet.Datastore, orgName string, host fleet.HostPolicyMembershipData,

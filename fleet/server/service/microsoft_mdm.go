@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 package service
 
 import (
@@ -24,12 +26,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fleetdm/fleet/v4/ee/server/service/scep"
 	"github.com/fleetdm/fleet/v4/pkg/fleetdbase"
 	"github.com/fleetdm/fleet/v4/server"
 	"github.com/fleetdm/fleet/v4/server/contexts/ctxdb"
 	"github.com/fleetdm/fleet/v4/server/contexts/ctxerr"
 	"github.com/fleetdm/fleet/v4/server/contexts/logging"
+	"github.com/fleetdm/fleet/v4/server/extension"
 	"github.com/fleetdm/fleet/v4/server/fleet"
 	mdmlifecycle "github.com/fleetdm/fleet/v4/server/mdm/lifecycle"
 	microsoft_mdm "github.com/fleetdm/fleet/v4/server/mdm/microsoft"
@@ -4987,7 +4989,7 @@ func executeWindowsProfileReconcileBatch(
 		return ctxerr.Wrap(ctx, err, "getting grouped certificate authorities")
 	}
 
-	scepConfigSvc := scep.NewSCEPConfigService(logger, nil)
+	scepConfigSvc := extension.SCEPConfigService(logger)
 	managedCertificatePayloads := &[]*fleet.MDMManagedCertificate{}
 	deps := microsoft_mdm.ProfilePreprocessDependencies{
 		Context:                      ctx,
@@ -4999,8 +5001,8 @@ func executeWindowsProfileReconcileBatch(
 		ManagedCertificatePayloads:   managedCertificatePayloads,
 		NDESConfig:                   groupedCAs.NDESSCEP,
 		GetNDESSCEPChallenge:         scepConfigSvc.GetNDESSCEPChallenge,
-		NDESChallengeErrorToDetail:   scep.NDESChallengeErrorToDetail,
-		NDESChallengeErrorIsTerminal: scep.IsTerminalNDESChallengeError,
+		NDESChallengeErrorToDetail:   extension.NDESChallengeErrorToDetail,
+		NDESChallengeErrorIsTerminal: extension.IsTerminalNDESChallengeError,
 	}
 
 	// Guard against a race where an admin deletes a profile between the

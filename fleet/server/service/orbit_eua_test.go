@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 package service
 
 import (
@@ -10,7 +12,6 @@ import (
 	"testing"
 	"time"
 
-	hostidentity_types "github.com/fleetdm/fleet/v4/ee/pkg/hostidentity/types"
 	activity_api "github.com/fleetdm/fleet/v4/server/activity/api"
 	"github.com/fleetdm/fleet/v4/server/fleet"
 	microsoft_mdm "github.com/fleetdm/fleet/v4/server/mdm/microsoft"
@@ -354,7 +355,7 @@ func TestEnrollOrbitWindowsReverseLink(t *testing.T) {
 		inner.VerifyEnrollSecretFunc = func(ctx context.Context, secret string) (*fleet.EnrollSecret, error) {
 			return &fleet.EnrollSecret{Secret: secret}, nil
 		}
-		inner.GetHostIdentityCertByNameFunc = func(ctx context.Context, name string) (*hostidentity_types.HostIdentityCertificate, error) {
+		inner.GetHostIdentityCertByNameFunc = func(ctx context.Context, name string) (*fleet.HostIdentityCertificate, error) {
 			return nil, newNotFoundError()
 		}
 		inner.AppConfigFunc = func(ctx context.Context) (*fleet.AppConfig, error) {

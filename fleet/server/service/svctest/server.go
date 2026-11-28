@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 package svctest
 
 import (
@@ -12,11 +14,6 @@ import (
 
 	"github.com/WatchBeam/clock"
 
-	"github.com/fleetdm/fleet/v4/ee/server/scim"
-	"github.com/fleetdm/fleet/v4/ee/server/service/condaccess"
-	"github.com/fleetdm/fleet/v4/ee/server/service/hostidentity"
-	"github.com/fleetdm/fleet/v4/ee/server/service/hostidentity/httpsig"
-	"github.com/fleetdm/fleet/v4/ee/server/service/scep"
 	"github.com/fleetdm/fleet/v4/server/acl/acmeacl"
 	"github.com/fleetdm/fleet/v4/server/acl/activityacl"
 	"github.com/fleetdm/fleet/v4/server/acl/chartacl"
@@ -30,6 +27,7 @@ import (
 	"github.com/fleetdm/fleet/v4/server/datastore/redis"
 	"github.com/fleetdm/fleet/v4/server/datastore/redis/redistest"
 	"github.com/fleetdm/fleet/v4/server/errorstore"
+	"github.com/fleetdm/fleet/v4/server/extension/premium"
 	"github.com/fleetdm/fleet/v4/server/fleet"
 	acme_bootstrap "github.com/fleetdm/fleet/v4/server/mdm/acme/bootstrap"
 	android_service "github.com/fleetdm/fleet/v4/server/mdm/android/service"
@@ -210,12 +208,9 @@ func RunServerForTestsWithServiceWithDS(t *testing.T, ctx context.Context, ds fl
 		}
 		if opts[0].EnableSCEPProxy {
 			var timeout *time.Duration
-			if opts[0].SCEPConfigService != nil {
-				scepConfig, ok := opts[0].SCEPConfigService.(*scep.SCEPConfigService)
-				if ok {
-					// In tests, we share the same Timeout pointer between SCEPConfigService and SCEPProxy
-					timeout = scepConfig.Timeout
-				}
+			// In tests, the SCEP proxy shares the config service's timeout pointer when the extension exposes one.
+			if scepConfig, ok := opts[0].SCEPConfigService.(interface{ TimeoutPointer() *time.Duration }); ok {
+				timeout = scepConfig.TimeoutPointer()
 			}
 			err := service.RegisterSCEPProxy(
 				rootMux,
@@ -241,25 +236,25 @@ func RunServerForTestsWithServiceWithDS(t *testing.T, ctx context.Context, ds fl
 	extra = append(extra, service.WithLoginRateLimit(throttled.PerMin(1000)))
 
 	if len(opts) > 0 && opts[0].HostIdentity != nil {
-		require.NoError(t, hostidentity.RegisterSCEP(rootMux, opts[0].HostIdentity.SCEPStorage, ds, logger, &cfg))
+		require.NoError(t, premium.RegisterHostIdentitySCEP(rootMux, opts[0].HostIdentity.SCEPStorage, ds, logger, &cfg))
 		var httpSigVerifier func(http.Handler) http.Handler
-		httpSigVerifier, err := httpsig.Middleware(ds, opts[0].HostIdentity.RequireHTTPMessageSignature,
+		httpSigVerifier, err := premium.HTTPSigMiddleware(ds, opts[0].HostIdentity.RequireHTTPMessageSignature,
 			logger.With("component", "http-sig-verifier"))
 		require.NoError(t, err)
 		extra = append(extra, service.WithHTTPSigVerifier(httpSigVerifier))
 	}
 
 	if len(opts) > 0 && opts[0].ConditionalAccess != nil {
-		require.NoError(t, condaccess.RegisterSCEP(ctx, rootMux, opts[0].ConditionalAccess.SCEPStorage, ds, logger, &cfg))
-		require.NoError(t, condaccess.RegisterIdP(rootMux, ds, logger, &cfg, limitStore))
+		require.NoError(t, premium.RegisterConditionalAccessSCEP(ctx, rootMux, opts[0].ConditionalAccess.SCEPStorage, ds, logger, &cfg))
+		require.NoError(t, premium.RegisterConditionalAccessIdP(rootMux, ds, logger, &cfg, limitStore))
 	}
 	var carveStore fleet.CarveStore = ds // In tests, we use MySQL as storage for carves.
 	apiHandler, err := service.MakeHandler(svc, cfg, logger, limitStore, redisPool, carveStore, featureRoutes, extra...)
 	require.NoError(t, err)
-	// SCIM endpoints are served by a prefix-mounted handler (see scim.RegisterSCIM)
+	// SCIM endpoints are served by a prefix-mounted handler (see premium.RegisterSCIM)
 	// that gorilla/mux can't introspect, so surface their routes to the validator
 	// explicitly. They're always in the catalog, regardless of opts[0].EnableSCIM.
-	extraInitFeatureRoutes = append(extraInitFeatureRoutes, scim.RegisterValidationRoutes)
+	extraInitFeatureRoutes = append(extraInitFeatureRoutes, premium.SCIMValidationRoutes()...)
 	if err := apiendpoints.Validate(apiHandler, extraInitFeatureRoutes...); err != nil {
 		t.Fatalf("error initializing API endpoints: %v", err)
 	}
@@ -276,7 +271,7 @@ func RunServerForTestsWithServiceWithDS(t *testing.T, ctx context.Context, ds fl
 	rootMux.Handle("/enroll/next-steps/", service.ServeEndUserEnrollNextSteps("", logger, false))
 
 	if len(opts) > 0 && opts[0].EnableSCIM {
-		require.NoError(t, scim.RegisterSCIM(rootMux, ds, svc, logger, &cfg))
+		require.NoError(t, premium.RegisterSCIM(rootMux, ds, svc, logger, &cfg))
 		rootMux.Handle("/api/v1/fleet/scim/details", apiHandler)
 		rootMux.Handle("/api/latest/fleet/scim/details", apiHandler)
 	}

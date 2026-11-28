@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 package fleetctl
 
 import (
@@ -6,7 +8,6 @@ import (
 	"io"
 	"os"
 
-	eefleetctl "github.com/fleetdm/fleet/v4/ee/fleetctl"
 	"github.com/fleetdm/fleet/v4/server/version"
 	"github.com/urfave/cli/v2"
 )
@@ -56,7 +57,6 @@ func CreateApp(
 		userCommand(),
 		debugCommand(),
 		previewCommand(),
-		eefleetctl.UpdatesCommand(),
 		hostsCommand(),
 		vulnerabilityDataStreamCommand(),
 		packageCommand(),
@@ -78,6 +78,7 @@ func CreateApp(
 		generateGitopsCommand(),
 		newCommand(),
 	}
+	app.Commands = append(app.Commands, ExtensionHooks.Commands...)
 	return app
 }
 

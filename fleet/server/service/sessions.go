@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 package service
 
 import (
@@ -13,7 +15,6 @@ import (
 
 	shared_mdm "github.com/fleetdm/fleet/v4/pkg/mdm"
 	"github.com/fleetdm/fleet/v4/server/contexts/ctxerr"
-	"github.com/fleetdm/fleet/v4/server/contexts/license"
 	"github.com/fleetdm/fleet/v4/server/contexts/logging"
 	"github.com/fleetdm/fleet/v4/server/contexts/publicip"
 	"github.com/fleetdm/fleet/v4/server/contexts/viewer"
@@ -240,13 +241,8 @@ func (svc *Service) Login(ctx context.Context, email, password string, supportsE
 		return nil, nil, err
 	}
 
-	// Do not allow login if on Fleet Free and the user has a Premium-only role.
-	if !license.IsPremium(ctx) {
-		if fleet.PremiumRolesPresent(user.GlobalRole, user.Teams) {
-			err = fleet.ErrMissingLicense
-			return nil, nil, err
-		}
-	}
+	// zephyrex-mdm: upstream refuses login here for Premium-only roles without a
+	// license; every role is part of the core in this fork.
 
 	session, err := svc.makeSession(ctx, user.ID)
 	if err != nil {
@@ -821,9 +817,21 @@ func (svc *Service) GetSSOUser(ctx context.Context, auth fleet.Auth) (*fleet.Use
 	if err != nil {
 		var nfe endpointer.NotFoundErrorInterface
 		if errors.As(err, &nfe) {
+			// zephyrex-mdm: JIT provisioning is part of the core here.
+			jitUser, jitErr := svc.jitProvisionSSOUser(ctx, auth)
+			if jitErr != nil {
+				return nil, jitErr
+			}
+			if jitUser != nil {
+				return jitUser, nil
+			}
 			return nil, ctxerr.Wrap(ctx, newSSOError(err, ssoAccountInvalid))
 		}
 		return nil, ctxerr.Wrap(ctx, err, "find user in sso callback")
+	}
+	// zephyrex-mdm: JIT role sync is part of the core here.
+	if err := svc.syncSSOUserRoles(ctx, user, auth); err != nil {
+		return nil, err
 	}
 	return user, nil
 }
@@ -837,12 +845,8 @@ func (svc *Service) LoginSSOUser(ctx context.Context, user *fleet.User, redirect
 		return nil, ctxerr.Wrap(ctx, newSSOError(err, ssoAccountDisabled))
 	}
 
-	// Do not allow login if on Fleet Free and the user has a Premium-only role.
-	if !license.IsPremium(ctx) {
-		if fleet.PremiumRolesPresent(user.GlobalRole, user.Teams) {
-			return nil, fleet.ErrMissingLicense
-		}
-	}
+	// zephyrex-mdm: upstream refuses login here for Premium-only roles without a
+	// license; every role is part of the core in this fork.
 
 	session, err := svc.makeSession(ctx, user.ID)
 	if err != nil {

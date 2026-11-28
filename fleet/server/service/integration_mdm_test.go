@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 package service
 
 import (
@@ -41,7 +43,6 @@ import (
 	android_service "github.com/fleetdm/fleet/v4/server/mdm/android/service"
 	"github.com/fleetdm/fleet/v4/server/pubsub"
 
-	svc_scep "github.com/fleetdm/fleet/v4/ee/server/service/scep"
 	"github.com/fleetdm/fleet/v4/pkg/fleetdbase"
 	shared_mdm "github.com/fleetdm/fleet/v4/pkg/mdm"
 	"github.com/fleetdm/fleet/v4/pkg/mdm/mdmtest"
@@ -52,6 +53,7 @@ import (
 	"github.com/fleetdm/fleet/v4/server/datastore/mysql/mysqltest"
 	"github.com/fleetdm/fleet/v4/server/datastore/redis/redistest"
 	"github.com/fleetdm/fleet/v4/server/datastore/s3/s3test"
+	"github.com/fleetdm/fleet/v4/server/extension"
 	"github.com/fleetdm/fleet/v4/server/fleet"
 	"github.com/fleetdm/fleet/v4/server/live_query/live_query_mock"
 	servermdm "github.com/fleetdm/fleet/v4/server/mdm"
@@ -126,7 +128,7 @@ type integrationMDMTestSuite struct {
 	appleVPPProxySrvData      map[string]string
 	appleGDMFSrv              *httptest.Server
 	mockedDownloadFleetdmMeta fleetdbase.Metadata
-	scepConfig                *svc_scep.SCEPConfigService
+	scepConfig                fleet.SCEPConfigService
 	androidAPIClient          *android_mock.Client
 	androidSvc                android.Service
 	proxyCallbackURL          string
@@ -341,8 +343,7 @@ func (s *integrationMDMTestSuite) SetupSuite() {
 		fleetCfg.S3.SoftwareInstallersSignedURL = true
 		fleetCfg.S3.SoftwareInstallersBucket = "integration-tests"
 	}
-	scepTimeout := ptr.Duration(10 * time.Second)
-	s.scepConfig = svc_scep.NewSCEPConfigService(serverLogger, scepTimeout).(*svc_scep.SCEPConfigService)
+	s.scepConfig = extension.SCEPConfigService(serverLogger)
 
 	// Create a software title icon store
 	iconDir := s.T().TempDir()

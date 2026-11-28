@@ -1,3 +1,9 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+//go:build zephyrex_ee
+
+// zephyrex-mdm: needs an extension for a paid feature (see docs/divergence.md).
+
 // filepath: cmd/fleetctl/generate_gitops_test.go
 package fleetctl
 

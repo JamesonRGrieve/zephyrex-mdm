@@ -44,11 +44,36 @@ into a temp dir, replaces the branch tree with the archive, commits
 history into this repo (it contains ee/); never `git merge` an upstream clone.
 After each Fleet import, re-grep for new core imports of ee/:
 
-    grep -rln '"github.com/fleetdm/fleet/v4/ee/' --include=*.go fleet
+    grep -rl '"github.com/fleetdm/fleet/v4/ee/' --include=*.go fleet | xargs grep -L zephyrex_ee
 
-and cut each new one over to an interface before the merge lands.
+and cut each new one over to an extension point before the merge lands. Test
+files that only exercise a paid feature are not cut over: they get the build
+tag `//go:build zephyrex_ee`, which our builds never set (listed in
+docs/divergence.md). The archive must be staged with `git add -f`: upstream
+tracks some files its own .gitignore matches.
 
 Imported so far: fleet-v4.96.0 (74050d0e), hmdm-server v5.41.4 (dfe9fdb5).
+
+## Extension points
+
+The core never imports a paid-feature implementation. Each feature is a hook:
+
+- `fleet/server/extension` (`Hooks`): points used below the service layer
+  (licence loading, CA clients, NDES errors, SCEP proxy, host identity,
+  calendar, Fleet-maintained app manifests). Accessor functions return
+  stand-ins that fail with `extension.ErrUnavailable`, so call sites never
+  nil-check.
+- `fleet/server/extension/premium` (`Hooks`): composition-root points
+  (service wrapper, extra routes, HTTP-signature middleware, integrations,
+  scheduled jobs). Absent hooks leave the core service unwrapped, register no
+  routes and make jobs no-ops.
+- `fleet/orbit/pkg/orbitext` and `fleet/cmd/fleetctl/fleetctl/extension.go`
+  for the agent and the CLI.
+
+An extension is a package that fills hooks from `init()` and is linked into a
+binary by a blank import in that binary's main package. Hook signatures come
+from the core's call sites; when a new upstream release adds an ee/ import,
+add a hook for it the same way.
 
 ## Divergence ledger
 

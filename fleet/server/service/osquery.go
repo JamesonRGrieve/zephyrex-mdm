@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 package service
 
 import (
@@ -23,7 +25,6 @@ import (
 	"time"
 
 	"github.com/cenkalti/backoff/v4"
-	"github.com/fleetdm/fleet/v4/ee/server/service/hostidentity/httpsig"
 	"github.com/fleetdm/fleet/v4/server"
 	activity_api "github.com/fleetdm/fleet/v4/server/activity/api"
 	"github.com/fleetdm/fleet/v4/server/agentws"
@@ -33,6 +34,7 @@ import (
 	"github.com/fleetdm/fleet/v4/server/contexts/license"
 	"github.com/fleetdm/fleet/v4/server/contexts/logging"
 	"github.com/fleetdm/fleet/v4/server/contexts/preservedsources"
+	"github.com/fleetdm/fleet/v4/server/extension"
 	"github.com/fleetdm/fleet/v4/server/fleet"
 	"github.com/fleetdm/fleet/v4/server/ptr"
 	"github.com/fleetdm/fleet/v4/server/pubsub"
@@ -112,7 +114,7 @@ func (svc *Service) AuthenticateHost(ctx context.Context, nodeKey string) (*flee
 	}
 
 	if *host.HasHostIdentityCert {
-		err = httpsig.VerifyHostIdentity(ctx, svc.ds, host)
+		err = extension.VerifyHostIdentity(ctx, svc.ds, host)
 		if err != nil {
 			osqueryError := newOsqueryError("authentication error: " + err.Error())
 			osqueryError.StatusCode = http.StatusUnauthorized
@@ -213,7 +215,7 @@ func (svc *Service) EnrollOsquery(ctx context.Context, enrollSecret, hostIdentif
 	}
 
 	// If an identity certificate exists for this host, make sure the request had an HTTP message signature with the matching certificate.
-	hostIdentityCert, httpSigPresent := httpsig.FromContext(ctx)
+	hostIdentityCert, httpSigPresent := extension.HostIdentityFromContext(ctx)
 	if identityCert != nil {
 		if !httpSigPresent {
 			svc.recordEnrollmentRejected(ctx, fleet.EnrollmentRejectedHostIdentityCertRequired, identityCert.HostID, attempt)

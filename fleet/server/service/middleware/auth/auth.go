@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 package auth
 
 import (
@@ -7,12 +9,12 @@ import (
 
 	kithttp "github.com/go-kit/kit/transport/http"
 
-	"github.com/fleetdm/fleet/v4/ee/server/service/hostidentity/httpsig"
 	"github.com/fleetdm/fleet/v4/server/contexts/authz"
 	"github.com/fleetdm/fleet/v4/server/contexts/ctxerr"
 	"github.com/fleetdm/fleet/v4/server/contexts/logging"
 	"github.com/fleetdm/fleet/v4/server/contexts/token"
 	"github.com/fleetdm/fleet/v4/server/contexts/viewer"
+	"github.com/fleetdm/fleet/v4/server/extension"
 	"github.com/fleetdm/fleet/v4/server/fleet"
 	"github.com/fleetdm/fleet/v4/server/service/middleware/log"
 	"github.com/go-kit/kit/endpoint"
@@ -48,8 +50,8 @@ func AuthenticatedUser(svc fleet.Service, next endpoint.Endpoint) endpoint.Endpo
 
 		requestPath, _ := ctx.Value(kithttp.ContextKeyRequestPath).(string)
 
-		httpSig, sigOk := httpsig.FromContext(ctx)
-		if sigOk && httpsig.IsSigAuthEndpoint(requestPath) {
+		httpSig, sigOk := extension.HostIdentityFromContext(ctx)
+		if sigOk && extension.IsHostIdentitySigAuthEndpoint(requestPath) {
 			if time.Now().After(httpSig.NotValidAfter) {
 				return nil, fleet.NewAuthFailedError("host identity certificate expired")
 			}

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 package mysql
 
 import (
@@ -6,17 +8,16 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/fleetdm/fleet/v4/ee/pkg/hostidentity/types"
 	"github.com/fleetdm/fleet/v4/server/contexts/ctxerr"
 	"github.com/fleetdm/fleet/v4/server/fleet"
 	common_mysql "github.com/fleetdm/fleet/v4/server/platform/mysql"
 	"github.com/jmoiron/sqlx"
 )
 
-// Most of the code for the host identity feature is located at ./ee/server/service/hostidentity
+// The host identity feature itself is an optional extension (server/extension).
 
-func (ds *Datastore) GetHostIdentityCertBySerialNumber(ctx context.Context, serialNumber uint64) (*types.HostIdentityCertificate, error) {
-	var hostIdentityCert types.HostIdentityCertificate
+func (ds *Datastore) GetHostIdentityCertBySerialNumber(ctx context.Context, serialNumber uint64) (*fleet.HostIdentityCertificate, error) {
+	var hostIdentityCert fleet.HostIdentityCertificate
 	err := sqlx.GetContext(ctx, ds.reader(ctx), &hostIdentityCert, fmt.Sprintf(`
 		SELECT serial, host_id, name, not_valid_after, public_key_raw
 		FROM host_identity_scep_certificates
@@ -49,7 +50,7 @@ func updateHostIdentityCertHostIDBySerial(ctx context.Context, tx sqlx.ExtContex
 // checkEnrollmentHoldsHostIdentityCert rejects enrolling over a host with an unrevoked identity cert unless signed by that host's cert,
 // since enrollment can match a host by serial or osquery identifier rather than by the cert name.
 func checkEnrollmentHoldsHostIdentityCert(
-	ctx context.Context, tx sqlx.QueryerContext, hostID uint, identityCert *types.HostIdentityCertificate,
+	ctx context.Context, tx sqlx.QueryerContext, hostID uint, identityCert *fleet.HostIdentityCertificate,
 ) error {
 	// Compare cert serials.
 	var signedSerial uint64 // serials start at 1, so 0 matches no cert
@@ -71,8 +72,8 @@ func checkEnrollmentHoldsHostIdentityCert(
 	return nil
 }
 
-func (ds *Datastore) GetHostIdentityCertByName(ctx context.Context, name string) (*types.HostIdentityCertificate, error) {
-	var hostIdentityCert types.HostIdentityCertificate
+func (ds *Datastore) GetHostIdentityCertByName(ctx context.Context, name string) (*fleet.HostIdentityCertificate, error) {
+	var hostIdentityCert fleet.HostIdentityCertificate
 	err := sqlx.GetContext(ctx, ds.reader(ctx), &hostIdentityCert, `
 		SELECT serial, host_id, name, not_valid_after, public_key_raw, created_at
 		FROM host_identity_scep_certificates

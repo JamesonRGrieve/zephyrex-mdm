@@ -1,3 +1,11 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+//go:build zephyrex_ee
+
+// zephyrex-mdm: needs an extension for a paid feature (see docs/divergence.md).
+
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 package mysql
 
 import (
@@ -11,7 +19,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fleetdm/fleet/v4/ee/pkg/hostidentity/types"
 	"github.com/fleetdm/fleet/v4/server/fleet"
 	"github.com/fleetdm/fleet/v4/server/ptr"
 	"github.com/fleetdm/fleet/v4/server/test"
@@ -165,7 +172,7 @@ func testGetHostIdentityCert(t *testing.T, ds *Datastore) {
 	}
 
 	// Helper function to assert certificate properties
-	assertCertificate := func(t *testing.T, cert *types.HostIdentityCertificate, err error, tc testCase) {
+	assertCertificate := func(t *testing.T, cert *fleet.HostIdentityCertificate, err error, tc testCase) {
 		if tc.shouldExist {
 			require.NoError(t, err)
 			require.NotNil(t, cert)
@@ -371,11 +378,11 @@ func testEnrollRequiresSignatureForCertHost(t *testing.T, ds *Datastore) {
 	_, err := ds.writer(ctx).ExecContext(ctx, `UPDATE hosts SET orbit_node_key = ? WHERE id = ?`, victimOrbitKey, victim.ID)
 	require.NoError(t, err)
 	insertSimpleTestCertificate(t, ds, 5001, &victim.ID, victimOsqueryID)
-	victimCert := &types.HostIdentityCertificate{SerialNumber: 5001, HostID: &victim.ID}
+	victimCert := &fleet.HostIdentityCertificate{SerialNumber: 5001, HostID: &victim.ID}
 	insertSimpleTestCertificate(t, ds, 5002, nil, "attacker-cert")
-	unboundCert := &types.HostIdentityCertificate{SerialNumber: 5002}
+	unboundCert := &fleet.HostIdentityCertificate{SerialNumber: 5002}
 
-	enrollOsquery := func(osqueryID, serial, nodeKey string, cert *types.HostIdentityCertificate) error {
+	enrollOsquery := func(osqueryID, serial, nodeKey string, cert *fleet.HostIdentityCertificate) error {
 		_, err := ds.EnrollOsquery(ctx,
 			fleet.WithEnrollOsqueryMDMEnabled(true),
 			fleet.WithEnrollOsqueryHostID(osqueryID),
@@ -386,7 +393,7 @@ func testEnrollRequiresSignatureForCertHost(t *testing.T, ds *Datastore) {
 		)
 		return err
 	}
-	enrollOrbit := func(osqueryID, serial, nodeKey string, cert *types.HostIdentityCertificate) error {
+	enrollOrbit := func(osqueryID, serial, nodeKey string, cert *fleet.HostIdentityCertificate) error {
 		_, err := ds.EnrollOrbit(ctx,
 			fleet.WithEnrollOrbitMDMEnabled(true),
 			fleet.WithEnrollOrbitHostInfo(fleet.OrbitHostInfo{

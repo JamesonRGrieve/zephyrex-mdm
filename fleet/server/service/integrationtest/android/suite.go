@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 package android
 
 import (
@@ -6,9 +8,9 @@ import (
 	"os"
 	"testing"
 
-	ee_android "github.com/fleetdm/fleet/v4/ee/server/mdm/android"
 	"github.com/fleetdm/fleet/v4/server/config"
 	"github.com/fleetdm/fleet/v4/server/datastore/mysql/mysqltest"
+	"github.com/fleetdm/fleet/v4/server/extension/premium"
 	"github.com/fleetdm/fleet/v4/server/fleet"
 	android_mock "github.com/fleetdm/fleet/v4/server/mdm/android/mock"
 	android_service "github.com/fleetdm/fleet/v4/server/mdm/android/service"
@@ -70,7 +72,7 @@ func SetUpSuite(t *testing.T, uniqueTestName string, opts ...SuiteOption) *Suite
 	coreAndroidSvc.(*android_service.Service).AllowLocalhostServerURL = true
 	androidSvc := coreAndroidSvc
 	if options.wrapEEService {
-		eeAndroidSvc, err := ee_android.NewService(coreAndroidSvc, ds, ds, &proxy, slogLogger)
+		eeAndroidSvc, err := premium.WrapAndroidService(coreAndroidSvc, premium.AndroidServiceDeps{Datastore: ds, AMAPIClient: &proxy, Logger: slogLogger})
 		require.NoError(t, err)
 		androidSvc = eeAndroidSvc
 	}

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 package fleetctl
 
 import (
@@ -25,13 +27,13 @@ import (
 
 	"github.com/briandowns/spinner"
 	"github.com/cenkalti/backoff/v4"
-	"github.com/fleetdm/fleet/v4/ee/server/licensing"
 	"github.com/fleetdm/fleet/v4/orbit/pkg/constant"
 	"github.com/fleetdm/fleet/v4/orbit/pkg/packaging"
 	"github.com/fleetdm/fleet/v4/orbit/pkg/update"
 	"github.com/fleetdm/fleet/v4/pkg/fleethttp"
 	"github.com/fleetdm/fleet/v4/pkg/open"
 	"github.com/fleetdm/fleet/v4/server/contexts/ctxerr"
+	"github.com/fleetdm/fleet/v4/server/extension"
 	"github.com/fleetdm/fleet/v4/server/fleet"
 	"github.com/fleetdm/fleet/v4/server/service"
 	"github.com/google/go-github/v37/github"
@@ -166,7 +168,7 @@ func previewCommand() *cli.Command {
 		},
 		Action: func(c *cli.Context) error {
 			licenseKey := c.String(licenseKeyFlagName)
-			if _, err := licensing.LoadLicense(licenseKey); err != nil {
+			if _, err := extension.LoadLicense(licenseKey); err != nil {
 				return errors.New(licenseError)
 			}
 

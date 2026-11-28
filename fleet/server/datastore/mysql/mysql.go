@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 // Package mysql is a MySQL implementation of the Datastore interface.
 package mysql
 
@@ -18,14 +20,13 @@ import (
 	"github.com/XSAM/otelsql"
 	"github.com/doug-martin/goqu/v9"
 	"github.com/doug-martin/goqu/v9/exp"
-	condaccessdepot "github.com/fleetdm/fleet/v4/ee/server/service/condaccess/depot"
-	hostidscepdepot "github.com/fleetdm/fleet/v4/ee/server/service/hostidentity/depot"
 	"github.com/fleetdm/fleet/v4/server/config"
 	"github.com/fleetdm/fleet/v4/server/contexts/ctxdb"
 	"github.com/fleetdm/fleet/v4/server/contexts/ctxerr"
 	"github.com/fleetdm/fleet/v4/server/datastore/mysql/migrations/data"
 	"github.com/fleetdm/fleet/v4/server/datastore/mysql/migrations/tables"
 	"github.com/fleetdm/fleet/v4/server/datastore/mysql/rdsauth"
+	"github.com/fleetdm/fleet/v4/server/extension"
 	"github.com/fleetdm/fleet/v4/server/fleet"
 	"github.com/fleetdm/fleet/v4/server/goose"
 	"github.com/fleetdm/fleet/v4/server/mdm/android"
@@ -217,13 +218,13 @@ func (ds *Datastore) NewSCEPDepot() (scep_depot.Depot, error) {
 // NewHostIdentitySCEPDepot returns a scep_depot.Depot for host identity certs that uses the Datastore
 // underlying MySQL writer *sql.DB.
 func (ds *Datastore) NewHostIdentitySCEPDepot(logger *slog.Logger, cfg *config.FleetConfig) (scep_depot.Depot, error) {
-	return hostidscepdepot.NewHostIdentitySCEPDepot(ds.primary, ds, logger, cfg)
+	return extension.NewHostIdentitySCEPDepot(ds.primary, ds, logger, cfg)
 }
 
 // NewConditionalAccessSCEPDepot returns a new conditional access SCEP depot that uses the
 // underlying MySQL writer *sql.DB.
 func (ds *Datastore) NewConditionalAccessSCEPDepot(logger *slog.Logger, cfg *config.FleetConfig) (scep_depot.Depot, error) {
-	return condaccessdepot.NewConditionalAccessSCEPDepot(ds.primary, ds, logger, cfg)
+	return extension.NewConditionalAccessSCEPDepot(ds.primary, ds, logger, cfg)
 }
 
 type entity struct {

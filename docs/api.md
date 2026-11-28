@@ -55,8 +55,11 @@ device, Fleet-host-like where they exist:
   Its push message types are configUpdated, runApp, uninstallApp, reboot,
   deleteFile, deleteDir, purgeDir, permissiveMode, runCommand, intent,
   grantPermissions, exitKiosk, clearDownloadHistory, clearAppData and
-  adminPanel. How Android lock/wipe is exposed is open; until it is settled the
-  bridge shows Android actions as unavailable.
+  adminPanel. When zephyrex-mdm adds Android actions they will be
+  `POST /api/v1/zephyrex/android/devices/{id}/lock` and `/wipe`, where `{id}`
+  is the `id` from the merged Android read (Headwind's device id), never a
+  Fleet host id. Until they exist the bridge shows Android actions as
+  unavailable.
 
 ## Webhooks
 

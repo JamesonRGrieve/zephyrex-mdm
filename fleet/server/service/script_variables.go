@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 package service
 
 import (
@@ -7,9 +9,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/fleetdm/fleet/v4/ee/server/service/scep"
 	"github.com/fleetdm/fleet/v4/server/contexts/ctxerr"
 	"github.com/fleetdm/fleet/v4/server/contexts/license"
+	"github.com/fleetdm/fleet/v4/server/extension"
 	"github.com/fleetdm/fleet/v4/server/fleet"
 	"github.com/fleetdm/fleet/v4/server/mdm/profiles"
 	"github.com/fleetdm/fleet/v4/server/variables"
@@ -182,7 +184,7 @@ func (svc *Service) scriptNDESChallenge(ctx context.Context, ca fleet.NDESSCEPPr
 	}
 	switch {
 	case err != nil:
-		return "", scep.NDESChallengeErrorToScriptDetail(err), nil
+		return "", extension.NDESChallengeErrorToScriptDetail(err), nil
 	case strings.ContainsRune(challenge, 0):
 		return "", nulValueMsg(string(fleet.FleetVarNDESSCEPChallenge)), nil
 	}

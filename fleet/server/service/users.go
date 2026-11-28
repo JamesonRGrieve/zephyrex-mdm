@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 package service
 
 import (
@@ -145,9 +147,7 @@ func (svc *Service) CreateUser(ctx context.Context, p fleet.UserPayload) (*fleet
 		if p.Teams != nil {
 			teamRoles = *p.Teams
 		}
-		if fleet.PremiumRolesPresent(p.GlobalRole, teamRoles) {
-			return nil, nil, fleet.ErrMissingLicense
-		}
+		// zephyrex-mdm: Premium-only roles are part of the core here, so no role check.
 		if p.APIOnly != nil && *p.APIOnly && p.APIEndpoints != nil && *p.APIEndpoints != nil {
 			return nil, nil, fleet.ErrMissingLicense
 		}
@@ -731,9 +731,7 @@ func (svc *Service) ModifyUser(ctx context.Context, userID uint, p fleet.UserPay
 		if p.Teams != nil {
 			teamRoles = *p.Teams
 		}
-		if fleet.PremiumRolesPresent(p.GlobalRole, teamRoles) {
-			return nil, fleet.ErrMissingLicense
-		}
+		// zephyrex-mdm: Premium-only roles are part of the core here, so no role check.
 		if user.APIOnly && p.APIEndpoints != nil && *p.APIEndpoints != nil {
 			return nil, fleet.ErrMissingLicense
 		}

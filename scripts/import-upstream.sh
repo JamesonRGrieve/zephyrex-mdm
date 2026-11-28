@@ -20,7 +20,7 @@ git checkout -q "upstream-$engine"
 git rm -rq "$prefix"
 (cd "$tmp/src" && git archive --format=tar --prefix="$prefix" HEAD -- . "${exclude[@]}") | tar -x
 [ "$engine" != fleet ] || [ ! -e fleet/ee ] || { echo "ee/ present, aborting" >&2; exit 1; }
-git add -A "$prefix"
+git add -f -A "$prefix"
 git commit -q -m "Import $engine $tag${exclude:+ (ee/ excluded)}" \
   -m "Upstream: ${url%.git} tag $tag, commit $sha."
 git checkout -q "$start"

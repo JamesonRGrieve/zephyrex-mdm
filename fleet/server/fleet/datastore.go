@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 package fleet
 
 import (
@@ -10,7 +12,6 @@ import (
 	"math/big"
 	"time"
 
-	"github.com/fleetdm/fleet/v4/ee/pkg/hostidentity/types"
 	"github.com/fleetdm/fleet/v4/server/config"
 	"github.com/fleetdm/fleet/v4/server/health"
 	"github.com/fleetdm/fleet/v4/server/mdm/android"
@@ -4442,9 +4443,9 @@ type Datastore interface {
 	// Host identity certificates
 
 	// GetHostIdentityCertBySerialNumber gets the unrevoked valid cert corresponding to the provided serial number.
-	GetHostIdentityCertBySerialNumber(ctx context.Context, serialNumber uint64) (*types.HostIdentityCertificate, error)
+	GetHostIdentityCertBySerialNumber(ctx context.Context, serialNumber uint64) (*HostIdentityCertificate, error)
 	// GetHostIdentityCertByName gets the unrevoked valid cert corresponding to the provided name (CN).
-	GetHostIdentityCertByName(ctx context.Context, name string) (*types.HostIdentityCertificate, error)
+	GetHostIdentityCertByName(ctx context.Context, name string) (*HostIdentityCertificate, error)
 	// UpdateHostIdentityCertHostIDBySerial updates the host ID associated with a certificate using its serial number.
 	UpdateHostIdentityCertHostIDBySerial(ctx context.Context, serialNumber uint64, hostID uint) error
 

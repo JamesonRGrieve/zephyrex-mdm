@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 package svctest
 
 import (
@@ -8,18 +10,14 @@ import (
 	"time"
 
 	"github.com/WatchBeam/clock"
-	eeservice "github.com/fleetdm/fleet/v4/ee/server/service"
-	"github.com/fleetdm/fleet/v4/ee/server/service/digicert"
-	"github.com/fleetdm/fleet/v4/ee/server/service/ejbca"
-	"github.com/fleetdm/fleet/v4/ee/server/service/est"
-	"github.com/fleetdm/fleet/v4/ee/server/service/googlecas"
-	"github.com/fleetdm/fleet/v4/ee/server/service/scep"
 	activity_api "github.com/fleetdm/fleet/v4/server/activity/api"
 	"github.com/fleetdm/fleet/v4/server/config"
 	"github.com/fleetdm/fleet/v4/server/contexts/ctxerr"
 	"github.com/fleetdm/fleet/v4/server/contexts/license"
 	"github.com/fleetdm/fleet/v4/server/datastore/filesystem"
 	"github.com/fleetdm/fleet/v4/server/errorstore"
+	"github.com/fleetdm/fleet/v4/server/extension"
+	"github.com/fleetdm/fleet/v4/server/extension/premium"
 	"github.com/fleetdm/fleet/v4/server/fleet"
 	"github.com/fleetdm/fleet/v4/server/logging"
 	"github.com/fleetdm/fleet/v4/server/mail"
@@ -69,11 +67,11 @@ func newTestServiceWithConfig(t *testing.T, ds fleet.Datastore, fleetConfig conf
 		depStorage                      nanodep_storage.AllDEPStorage = &nanodep_mock.Storage{}
 		mailer                          fleet.MailService             = &mockMailService{SendEmailFn: func(e fleet.Email) error { return nil }}
 		c                               clock.Clock                   = clock.C
-		scepConfigService                                             = scep.NewSCEPConfigService(logger, nil)
-		digiCertService                                               = digicert.NewService(digicert.WithLogger(logger))
-		ejbcaService                                                  = ejbca.NewService(ejbca.WithLogger(logger))
-		estCAService                                                  = est.NewService(est.WithLogger(logger))
-		googleCASService                fleet.GoogleCASService        = googlecas.NewService(googlecas.WithLogger(logger))
+		scepConfigService                                             = extension.SCEPConfigService(logger)
+		digiCertService                                               = extension.DigiCertService(logger)
+		ejbcaService                                                  = extension.EJBCAService(logger)
+		estCAService                                                  = extension.ESTService(logger)
+		googleCASService                fleet.GoogleCASService        = extension.GoogleCASService(logger)
 		conditionalAccessMicrosoftProxy service.ConditionalAccessMicrosoftProxy
 
 		mdmStorage             fleet.MDMAppleStore
@@ -265,33 +263,32 @@ func newTestServiceWithConfig(t *testing.T, ds fleet.Datastore, fleetConfig conf
 			androidModule = opts[0].AndroidModule
 		}
 
-		svc, err = eeservice.NewService(
-			svc,
-			ds,
-			logger,
-			fleetConfig,
-			mailer,
-			c,
-			depStorage,
-			apple_mdm.NewMDMAppleCommander(mdmStorage, mdmPusher),
-			ssoStore,
-			profMatcher,
-			softwareInstallStore,
-			bootstrapPackageStore,
-			softwareTitleIconStore,
-			stagedUploadStore,
-			distributedLock,
-			keyValueStore,
-			installAttemptCounter,
-			scepConfigService,
-			digiCertService,
-			ejbcaService,
-			androidModule,
-			estCAService,
-			googleCASService,
-			nil, // PSSO nonce store; integration tests don't exercise PSSO
-			msGraphClientFactory,
-		)
+		svc, err = premium.WrapService(svc, premium.ServiceDeps{
+			Datastore:              ds,
+			Logger:                 logger,
+			Config:                 fleetConfig,
+			MailService:            mailer,
+			Clock:                  c,
+			DEPStorage:             depStorage,
+			AppleCommander:         apple_mdm.NewMDMAppleCommander(mdmStorage, mdmPusher),
+			SSOSessionStore:        ssoStore,
+			ProfileMatcher:         profMatcher,
+			SoftwareInstallStore:   softwareInstallStore,
+			BootstrapPackageStore:  bootstrapPackageStore,
+			SoftwareTitleIconStore: softwareTitleIconStore,
+			StagedUploadStore:      stagedUploadStore,
+			DistributedLock:        distributedLock,
+			KeyValueStore:          keyValueStore,
+			InstallAttempts:        installAttemptCounter,
+			SCEPConfigService:      scepConfigService,
+			DigiCertService:        digiCertService,
+			EJBCAService:           ejbcaService,
+			AndroidService:         androidModule,
+			ESTService:             estCAService,
+			GoogleCASService:       googleCASService,
+			PSSONonceStore:         nil, // integration tests don't exercise PSSO
+			NewMSGraphClient:       msGraphClientFactory,
+		})
 		if err != nil {
 			panic(err)
 		}

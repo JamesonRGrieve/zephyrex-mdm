@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 package service
 
 import (
@@ -25,7 +27,6 @@ import (
 	"time"
 
 	"github.com/WatchBeam/clock"
-	"github.com/fleetdm/fleet/v4/ee/pkg/hostidentity/types"
 	"github.com/fleetdm/fleet/v4/pkg/optjson"
 	activity_api "github.com/fleetdm/fleet/v4/server/activity/api"
 	"github.com/fleetdm/fleet/v4/server/agentws"
@@ -610,7 +611,7 @@ func TestEnrollOsquery(t *testing.T) {
 	ds.AppConfigFunc = func(ctx context.Context) (*fleet.AppConfig, error) {
 		return &fleet.AppConfig{}, nil
 	}
-	ds.GetHostIdentityCertByNameFunc = func(ctx context.Context, name string) (*types.HostIdentityCertificate, error) {
+	ds.GetHostIdentityCertByNameFunc = func(ctx context.Context, name string) (*fleet.HostIdentityCertificate, error) {
 		return nil, newNotFoundError()
 	}
 
@@ -640,7 +641,7 @@ func TestEnrollOsquery(t *testing.T) {
 	uuidCfg.Osquery.HostIdentifier = "uuid"
 	uuidSvc, uuidCtx := newTestServiceWithConfig(t, ds, uuidCfg, nil, lq)
 	var certLookupNames []string
-	ds.GetHostIdentityCertByNameFunc = func(ctx context.Context, name string) (*types.HostIdentityCertificate, error) {
+	ds.GetHostIdentityCertByNameFunc = func(ctx context.Context, name string) (*fleet.HostIdentityCertificate, error) {
 		certLookupNames = append(certLookupNames, name)
 		return nil, newNotFoundError()
 	}
@@ -657,7 +658,7 @@ func TestEnrollOsqueryCertLoadError(t *testing.T) {
 	ds.VerifyEnrollSecretFunc = func(ctx context.Context, secret string) (*fleet.EnrollSecret, error) {
 		return &fleet.EnrollSecret{Secret: "valid_secret", TeamID: new(uint(3))}, nil
 	}
-	ds.GetHostIdentityCertByNameFunc = func(ctx context.Context, name string) (*types.HostIdentityCertificate, error) {
+	ds.GetHostIdentityCertByNameFunc = func(ctx context.Context, name string) (*fleet.HostIdentityCertificate, error) {
 		return nil, errors.New("connection refused reading host_identity_certificates")
 	}
 	svc, ctx := newTestService(t, ds, nil, nil)
@@ -706,7 +707,7 @@ func TestEnrollOsqueryEnforceLimit(t *testing.T) {
 		ds.DeleteHostFunc = func(ctx context.Context, id uint) error {
 			return nil
 		}
-		ds.GetHostIdentityCertByNameFunc = func(ctx context.Context, name string) (*types.HostIdentityCertificate, error) {
+		ds.GetHostIdentityCertByNameFunc = func(ctx context.Context, name string) (*fleet.HostIdentityCertificate, error) {
 			return nil, newNotFoundError()
 		}
 		redisWrapDS := mysqlredis.New(ds, pool, mysqlredis.WithEnforcedHostLimit(maxHosts))
@@ -794,7 +795,7 @@ func TestEnrollOsqueryDetails(t *testing.T) {
 	ds.AppConfigFunc = func(ctx context.Context) (*fleet.AppConfig, error) {
 		return &fleet.AppConfig{}, nil
 	}
-	ds.GetHostIdentityCertByNameFunc = func(ctx context.Context, name string) (*types.HostIdentityCertificate, error) {
+	ds.GetHostIdentityCertByNameFunc = func(ctx context.Context, name string) (*fleet.HostIdentityCertificate, error) {
 		return nil, newNotFoundError()
 	}
 
@@ -4141,7 +4142,7 @@ func TestAuthenticationErrors(t *testing.T) {
 	ms.AppConfigFunc = func(ctx context.Context) (*fleet.AppConfig, error) {
 		return &fleet.AppConfig{}, nil
 	}
-	ms.GetHostIdentityCertByNameFunc = func(ctx context.Context, name string) (*types.HostIdentityCertificate, error) {
+	ms.GetHostIdentityCertByNameFunc = func(ctx context.Context, name string) (*fleet.HostIdentityCertificate, error) {
 		return nil, newNotFoundError()
 	}
 	_, _, err = svc.AuthenticateHost(ctx, "foo")

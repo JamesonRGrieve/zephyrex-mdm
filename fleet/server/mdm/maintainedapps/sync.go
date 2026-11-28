@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 package maintained_apps
 
 import (
@@ -10,10 +12,10 @@ import (
 	"net/http"
 	"time"
 
-	ma "github.com/fleetdm/fleet/v4/ee/maintained-apps"
 	"github.com/fleetdm/fleet/v4/pkg/fleethttp"
 	"github.com/fleetdm/fleet/v4/server/contexts/ctxerr"
 	"github.com/fleetdm/fleet/v4/server/dev_mode"
+	"github.com/fleetdm/fleet/v4/server/extension"
 	"github.com/fleetdm/fleet/v4/server/fleet"
 )
 
@@ -211,26 +213,9 @@ func Hydrate(ctx context.Context, app *fleet.MaintainedApp, version string, team
 		return nil, ctxerr.Wrapf(ctx, unreachableErr, "fetch app manifest: %v", err)
 	}
 
-	var manifest ma.FMAManifestFile
-	if err := json.Unmarshal(body, &manifest); err != nil {
-		return nil, ctxerr.Wrapf(ctx, err, "unmarshal FMA manifest for %s", app.Slug)
-	}
-
-	// Hydrate from the requested version when pinning to a not-yet-cached version,
-	// otherwise the latest. A malformed manifest with no versions falls through to
-	// the not-available error below rather than panicking.
-	var selected *ma.FMAManifestApp
-	if version == "" {
-		if len(manifest.Versions) > 0 {
-			selected = manifest.Versions[0]
-		}
-	} else {
-		for _, v := range manifest.Versions {
-			if v.Version == version {
-				selected = v
-				break
-			}
-		}
+	selected, err := extension.SelectMaintainedAppVersion(body, app.Slug, version)
+	if err != nil {
+		return nil, ctxerr.Wrapf(ctx, err, "read FMA manifest for %s", app.Slug)
 	}
 	if selected == nil {
 		// Manifests expose only currently-published versions, so a version that's
@@ -242,19 +227,18 @@ func Hydrate(ctx context.Context, app *fleet.MaintainedApp, version string, team
 			),
 		}
 	}
-	selected.Slug = app.Slug
 
 	app.Version = selected.Version
-	app.Platform = selected.Platform()
+	app.Platform = selected.Platform
 	app.InstallerURL = selected.InstallerURL
 	app.SHA256 = selected.SHA256
-	app.InstallScript = manifest.Refs[selected.InstallScriptRef]
-	app.UninstallScript = manifest.Refs[selected.UninstallScriptRef]
-	app.AutomaticInstallQuery = selected.Queries.Exists
-	app.Categories = selected.DefaultCategories
+	app.InstallScript = selected.InstallScript
+	app.UninstallScript = selected.UninstallScript
+	app.AutomaticInstallQuery = selected.AutomaticInstallQuery
+	app.Categories = selected.Categories
 	app.UpgradeCode = selected.UpgradeCode
-	app.PatchQuery = selected.Queries.Patched
-	app.AppOpenQuery = selected.Queries.Open
+	app.PatchQuery = selected.PatchQuery
+	app.AppOpenQuery = selected.AppOpenQuery
 
 	return app, nil
 }

@@ -1,13 +1,13 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 package service
 
 import (
 	"context"
-	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/base64"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -15,8 +15,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"path/filepath"
-	"runtime"
 	"sort"
 	"strings"
 	"sync"
@@ -24,17 +22,6 @@ import (
 	"time"
 
 	"github.com/WatchBeam/clock"
-	ma "github.com/fleetdm/fleet/v4/ee/maintained-apps"
-	"github.com/fleetdm/fleet/v4/ee/server/scim"
-	eeservice "github.com/fleetdm/fleet/v4/ee/server/service"
-	"github.com/fleetdm/fleet/v4/ee/server/service/condaccess"
-	"github.com/fleetdm/fleet/v4/ee/server/service/digicert"
-	"github.com/fleetdm/fleet/v4/ee/server/service/ejbca"
-	"github.com/fleetdm/fleet/v4/ee/server/service/est"
-	"github.com/fleetdm/fleet/v4/ee/server/service/googlecas"
-	"github.com/fleetdm/fleet/v4/ee/server/service/hostidentity"
-	"github.com/fleetdm/fleet/v4/ee/server/service/hostidentity/httpsig"
-	"github.com/fleetdm/fleet/v4/ee/server/service/scep"
 	"github.com/fleetdm/fleet/v4/server/acl/acmeacl"
 	"github.com/fleetdm/fleet/v4/server/acl/activityacl"
 	"github.com/fleetdm/fleet/v4/server/acl/chartacl"
@@ -52,8 +39,9 @@ import (
 	"github.com/fleetdm/fleet/v4/server/datastore/filesystem"
 	"github.com/fleetdm/fleet/v4/server/datastore/redis"
 	"github.com/fleetdm/fleet/v4/server/datastore/redis/redistest"
-	"github.com/fleetdm/fleet/v4/server/dev_mode"
 	"github.com/fleetdm/fleet/v4/server/errorstore"
+	"github.com/fleetdm/fleet/v4/server/extension"
+	"github.com/fleetdm/fleet/v4/server/extension/premium"
 	"github.com/fleetdm/fleet/v4/server/fleet"
 	"github.com/fleetdm/fleet/v4/server/logging"
 	"github.com/fleetdm/fleet/v4/server/mail"
@@ -61,7 +49,6 @@ import (
 	"github.com/fleetdm/fleet/v4/server/mdm/android"
 	android_service "github.com/fleetdm/fleet/v4/server/mdm/android/service"
 	apple_mdm "github.com/fleetdm/fleet/v4/server/mdm/apple"
-	maintained_apps "github.com/fleetdm/fleet/v4/server/mdm/maintainedapps"
 	microsoft_mdm "github.com/fleetdm/fleet/v4/server/mdm/microsoft"
 	nanodep_storage "github.com/fleetdm/fleet/v4/server/mdm/nanodep/storage"
 	"github.com/fleetdm/fleet/v4/server/mdm/nanomdm/mdm"
@@ -159,11 +146,11 @@ func newTestServiceWithConfig(t *testing.T, ds fleet.Datastore, fleetConfig conf
 		depStorage                      nanodep_storage.AllDEPStorage = &nanodep_mock.Storage{}
 		mailer                          fleet.MailService             = &mockMailService{SendEmailFn: func(e fleet.Email) error { return nil }}
 		c                               clock.Clock                   = clock.C
-		scepConfigService                                             = scep.NewSCEPConfigService(logger, nil)
-		digiCertService                                               = digicert.NewService(digicert.WithLogger(logger))
-		ejbcaService                                                  = ejbca.NewService(ejbca.WithLogger(logger))
-		estCAService                                                  = est.NewService(est.WithLogger(logger))
-		googleCASService                fleet.GoogleCASService        = googlecas.NewService(googlecas.WithLogger(logger))
+		scepConfigService                                             = extension.SCEPConfigService(logger)
+		digiCertService                                               = extension.DigiCertService(logger)
+		ejbcaService                                                  = extension.EJBCAService(logger)
+		estCAService                                                  = extension.ESTService(logger)
+		googleCASService                fleet.GoogleCASService        = extension.GoogleCASService(logger)
 		conditionalAccessMicrosoftProxy ConditionalAccessMicrosoftProxy
 
 		mdmStorage             fleet.MDMAppleStore
@@ -365,33 +352,32 @@ func newTestServiceWithConfig(t *testing.T, ds fleet.Datastore, fleetConfig conf
 			androidModule = opts[0].AndroidModule
 		}
 
-		svc, err = eeservice.NewService(
-			svc,
-			ds,
-			logger,
-			fleetConfig,
-			mailer,
-			c,
-			depStorage,
-			apple_mdm.NewMDMAppleCommander(mdmStorage, mdmPusher),
-			ssoStore,
-			profMatcher,
-			softwareInstallStore,
-			bootstrapPackageStore,
-			softwareTitleIconStore,
-			stagedUploadStore,
-			distributedLock,
-			keyValueStore,
-			installAttemptCounter,
-			scepConfigService,
-			digiCertService,
-			ejbcaService,
-			androidModule,
-			estCAService,
-			googleCASService,
-			pssoNonceStore,
-			msGraphClientFactory,
-		)
+		svc, err = premium.WrapService(svc, premium.ServiceDeps{
+			Datastore:              ds,
+			Logger:                 logger,
+			Config:                 fleetConfig,
+			MailService:            mailer,
+			Clock:                  c,
+			DEPStorage:             depStorage,
+			AppleCommander:         apple_mdm.NewMDMAppleCommander(mdmStorage, mdmPusher),
+			SSOSessionStore:        ssoStore,
+			ProfileMatcher:         profMatcher,
+			SoftwareInstallStore:   softwareInstallStore,
+			BootstrapPackageStore:  bootstrapPackageStore,
+			SoftwareTitleIconStore: softwareTitleIconStore,
+			StagedUploadStore:      stagedUploadStore,
+			DistributedLock:        distributedLock,
+			KeyValueStore:          keyValueStore,
+			InstallAttempts:        installAttemptCounter,
+			SCEPConfigService:      scepConfigService,
+			DigiCertService:        digiCertService,
+			EJBCAService:           ejbcaService,
+			AndroidService:         androidModule,
+			ESTService:             estCAService,
+			GoogleCASService:       googleCASService,
+			PSSONonceStore:         pssoNonceStore,
+			NewMSGraphClient:       msGraphClientFactory,
+		})
 		if err != nil {
 			panic(err)
 		}
@@ -711,12 +697,9 @@ func RunServerForTestsWithServiceWithDS(t *testing.T, ctx context.Context, ds fl
 		}
 		if opts[0].EnableSCEPProxy {
 			var timeout *time.Duration
-			if opts[0].SCEPConfigService != nil {
-				scepConfig, ok := opts[0].SCEPConfigService.(*scep.SCEPConfigService)
-				if ok {
-					// In tests, we share the same Timeout pointer between SCEPConfigService and SCEPProxy
-					timeout = scepConfig.Timeout
-				}
+			// In tests, the SCEP proxy shares the config service's timeout pointer when the extension exposes one.
+			if scepConfig, ok := opts[0].SCEPConfigService.(interface{ TimeoutPointer() *time.Duration }); ok {
+				timeout = scepConfig.TimeoutPointer()
 			}
 			err := RegisterSCEPProxy(
 				rootMux,
@@ -747,25 +730,25 @@ func RunServerForTestsWithServiceWithDS(t *testing.T, ctx context.Context, ds fl
 	extra = append(extra, WithMCPConn(mcpConn))
 
 	if len(opts) > 0 && opts[0].HostIdentity != nil {
-		require.NoError(t, hostidentity.RegisterSCEP(rootMux, opts[0].HostIdentity.SCEPStorage, ds, logger, &cfg))
+		require.NoError(t, premium.RegisterHostIdentitySCEP(rootMux, opts[0].HostIdentity.SCEPStorage, ds, logger, &cfg))
 		var httpSigVerifier func(http.Handler) http.Handler
-		httpSigVerifier, err := httpsig.Middleware(ds, opts[0].HostIdentity.RequireHTTPMessageSignature,
+		httpSigVerifier, err := premium.HTTPSigMiddleware(ds, opts[0].HostIdentity.RequireHTTPMessageSignature,
 			logger.With("component", "http-sig-verifier"))
 		require.NoError(t, err)
 		extra = append(extra, WithHTTPSigVerifier(httpSigVerifier))
 	}
 
 	if len(opts) > 0 && opts[0].ConditionalAccess != nil {
-		require.NoError(t, condaccess.RegisterSCEP(ctx, rootMux, opts[0].ConditionalAccess.SCEPStorage, ds, logger, &cfg))
-		require.NoError(t, condaccess.RegisterIdP(rootMux, ds, logger, &cfg, limitStore))
+		require.NoError(t, premium.RegisterConditionalAccessSCEP(ctx, rootMux, opts[0].ConditionalAccess.SCEPStorage, ds, logger, &cfg))
+		require.NoError(t, premium.RegisterConditionalAccessIdP(rootMux, ds, logger, &cfg, limitStore))
 	}
 	var carveStore fleet.CarveStore = ds // In tests, we use MySQL as storage for carves.
 	apiHandler, err := MakeHandler(svc, cfg, logger, limitStore, redisPool, carveStore, featureRoutes, extra...)
 	require.NoError(t, err)
-	// SCIM endpoints are served by a prefix-mounted handler (see scim.RegisterSCIM)
+	// SCIM endpoints are served by a prefix-mounted handler (see premium.RegisterSCIM)
 	// that gorilla/mux can't introspect, so surface their routes to the validator
 	// explicitly. They're always in the catalog, regardless of opts[0].EnableSCIM.
-	extraInitFeatureRoutes = append(extraInitFeatureRoutes, scim.RegisterValidationRoutes)
+	extraInitFeatureRoutes = append(extraInitFeatureRoutes, premium.SCIMValidationRoutes()...)
 	if err := apiendpoints.Validate(apiHandler, extraInitFeatureRoutes...); err != nil {
 		t.Fatalf("error initializing API endpoints: %v", err)
 	}
@@ -782,7 +765,7 @@ func RunServerForTestsWithServiceWithDS(t *testing.T, ctx context.Context, ds fl
 	rootMux.Handle("/enroll/next-steps/", ServeEndUserEnrollNextSteps("", logger, false))
 
 	if len(opts) > 0 && opts[0].EnableSCIM {
-		require.NoError(t, scim.RegisterSCIM(rootMux, ds, svc, logger, &cfg))
+		require.NoError(t, premium.RegisterSCIM(rootMux, ds, svc, logger, &cfg))
 		rootMux.Handle("/api/v1/fleet/scim/details", apiHandler)
 		rootMux.Handle("/api/latest/fleet/scim/details", apiHandler)
 	}
@@ -1537,149 +1520,6 @@ func messageWithAndroidIdentifiers(t *testing.T, notificationType android.Notifi
 			"notificationType": string(notificationType),
 		},
 		Data: encodedData,
-	}
-}
-
-type fmaTestState struct {
-	version        string
-	installerBytes []byte
-	sha256         string
-	installerPath  string
-	patchQuery     string
-	// installScript is the manifest install script content. Defaults to a
-	// placeholder when empty; set it to vary the script across builds (a real FMA
-	// script embeds the versioned installer filename, so a rebuild changes it).
-	installScript string
-	// installerDelay holds each installer download for this long, standing in for a slow but reachable CDN.
-	installerDelay time.Duration
-	// noCheckSHA publishes Homebrew's no_check sentinel instead of the computed
-	// digest, the way a cask without a hash does. sha256 still holds the real
-	// digest of installerBytes so assertions can compare against it.
-	noCheckSHA bool
-	// contentDisposition stands in for a vendor whose download URL carries no filename.
-	contentDisposition string
-}
-
-func (s *fmaTestState) ComputeSHA(b []byte) {
-	h := sha256.New()
-	h.Write(b)
-	s.sha256 = hex.EncodeToString(h.Sum(nil))
-}
-
-// startFMAServers returns a func reporting how many installer downloads have
-// been served for an installerPath, so a test can assert that a re-apply moved
-// no bytes.
-func startFMAServers(t *testing.T, ds fleet.Datastore, states map[string]*fmaTestState) func(installerPath string) int {
-	if len(states) == 0 {
-		states = make(map[string]*fmaTestState, 1)
-		states["/zoom/windows.json"] = &fmaTestState{
-			version:        "1.0",
-			installerBytes: []byte("xyz"),
-			installerPath:  "/zoom.msi",
-		}
-	}
-
-	for _, state := range states {
-		state.ComputeSHA(state.installerBytes)
-	}
-	var downloadMu sync.Mutex
-	downloads := make(map[string]int)
-
-	// Mock installer server — routes by path to serve per-FMA bytes. The lookup
-	// happens per request so a test can change a state's installerPath or bytes
-	// between applies (recomputing sha256) without restarting the server.
-	installerServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		downloadMu.Lock()
-		defer downloadMu.Unlock()
-
-		for _, state := range states {
-			if state.installerPath == r.URL.Path {
-				downloads[r.URL.Path]++
-				if state.contentDisposition != "" {
-					w.Header().Set("Content-Disposition", state.contentDisposition)
-				}
-				if state.installerDelay > 0 {
-					select {
-					case <-time.After(state.installerDelay):
-					case <-r.Context().Done():
-						return
-					}
-				}
-				_, _ = w.Write(state.installerBytes)
-				return
-			}
-		}
-		http.NotFound(w, r)
-	}))
-
-	// Locate the repo's apps.json so the manifest server can serve it.
-	_, thisFile, _, ok := runtime.Caller(0)
-	if !ok {
-		t.Fatalf("could not locate myself to serve apps.json file")
-	}
-	repoRoot := filepath.Dir(filepath.Dir(filepath.Dir(thisFile)))
-	appsJSONPath := filepath.Join(repoRoot, "ee", "maintained-apps", "outputs", "apps.json")
-
-	manifestServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/apps.json" {
-			b, err := os.ReadFile(appsJSONPath)
-			if err != nil {
-				http.Error(w, err.Error(), http.StatusInternalServerError)
-				return
-			}
-			_, _ = w.Write(b)
-			return
-		}
-
-		var state *fmaTestState
-		state, found := states[r.URL.Path]
-		if !found {
-			http.NotFound(w, r)
-			return
-		}
-
-		manifestSHA := state.sha256
-		if state.noCheckSHA {
-			manifestSHA = "no_check"
-		}
-
-		versions := []*ma.FMAManifestApp{
-			{
-				Version: state.version,
-				Queries: ma.FMAQueries{
-					Exists:  "SELECT 1 FROM osquery_info;",
-					Patched: state.patchQuery,
-				},
-				InstallerURL:       installerServer.URL + state.installerPath,
-				InstallScriptRef:   "foobaz",
-				UninstallScriptRef: "foobaz",
-				SHA256:             manifestSHA,
-				DefaultCategories:  []string{"Productivity"},
-			},
-		}
-		installScript := state.installScript
-		if installScript == "" {
-			installScript = "Hello World!"
-		}
-		manifest := ma.FMAManifestFile{
-			Versions: versions,
-			Refs:     map[string]string{"foobaz": installScript},
-		}
-		require.NoError(t, json.NewEncoder(w).Encode(manifest))
-	}))
-	t.Cleanup(func() {
-		manifestServer.Close()
-		installerServer.Close()
-	})
-	dev_mode.SetOverride("FLEET_DEV_MAINTAINED_APPS_BASE_URL", manifestServer.URL, t)
-	dev_mode.SetOverride("FLEET_DEV_MAINTAINED_APPS_FALLBACK_BASE_URL", manifestServer.URL, t)
-
-	require.NoError(t, maintained_apps.SyncAppsList(t.Context(), ds))
-
-	return func(installerPath string) int {
-		downloadMu.Lock()
-		defer downloadMu.Unlock()
-		return downloads[installerPath]
 	}
 }
 

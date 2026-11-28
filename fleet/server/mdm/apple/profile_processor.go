@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 package apple_mdm
 
 import (
@@ -13,11 +15,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fleetdm/fleet/v4/ee/server/service/digicert"
-	"github.com/fleetdm/fleet/v4/ee/server/service/ejbca"
-	"github.com/fleetdm/fleet/v4/ee/server/service/scep"
 	"github.com/fleetdm/fleet/v4/server/contexts/ctxerr"
 	"github.com/fleetdm/fleet/v4/server/contexts/license"
+	"github.com/fleetdm/fleet/v4/server/extension"
 	"github.com/fleetdm/fleet/v4/server/fleet"
 	"github.com/fleetdm/fleet/v4/server/mdm/apple/mobileconfig"
 	"github.com/fleetdm/fleet/v4/server/mdm/profiles"
@@ -68,9 +68,9 @@ func ProcessAndEnqueueProfiles(ctx context.Context,
 
 	// Insert variables into profile contents of install targets. Variables may be host-specific.
 	err = preprocessProfileContents(ctx, appConfig, ds,
-		scep.NewSCEPConfigService(logger, nil),
-		digicert.NewService(digicert.WithLogger(logger)),
-		ejbca.NewService(ejbca.WithLogger(logger)),
+		extension.SCEPConfigService(logger),
+		extension.DigiCertService(logger),
+		extension.EJBCAService(logger),
 		logger, installTargets, profileContents, hostProfilesToInstallMap, userEnrollmentsToHostUUIDsMap, groupedCAs)
 	if err != nil {
 		return nil, err
@@ -394,14 +394,14 @@ func preprocessProfileContents(
 					// Insert the SCEP challenge into the profile contents
 					challenge, err := scepConfig.GetNDESSCEPChallenge(ctx, *ndesConfig)
 					if err != nil {
-						if !scep.IsTerminalNDESChallengeError(err) {
+						if !extension.IsTerminalNDESChallengeError(err) {
 							// Nothing was delivered, and the condition clears on its own, so leave the profile queued and let a later tick preprocess it.
 							logger.WarnContext(ctx, "could not reach NDES for a SCEP challenge; leaving profile queued for a later tick",
 								"host_uuid", hostUUID, "profile_uuid", profUUID, "err", err)
 							failed = true
 							break fleetVarLoop
 						}
-						detail := scep.NDESChallengeErrorToDetail(err)
+						detail := extension.NDESChallengeErrorToDetail(err)
 						err := ds.UpdateOrDeleteHostMDMAppleProfile(ctx, &fleet.HostMDMAppleProfile{
 							CommandUUID:        target.CmdUUID,
 							HostUUID:           hostUUID,
