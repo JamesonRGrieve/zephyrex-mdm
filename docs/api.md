@@ -30,6 +30,14 @@ One hostname, `https://mdm.zephyrex.ca`, routed by path:
 
 ## Merged Android read (zephyrex addition)
 
+Implemented in `fleet/server/service/zephyrex_android_devices.go`. Fleet reads Headwind with a
+service account set by `ZEPHYREX_HEADWIND_URL` (Headwind's root, e.g.
+`http://127.0.0.1:8080/hmdm`), `ZEPHYREX_HEADWIND_LOGIN` and `ZEPHYREX_HEADWIND_PASSWORD`;
+without them the endpoint answers 400. Same permission as listing hosts (observer and up).
+`status` is `online` if the device reported in the last 2 hours, `offline` up to 30 days,
+`missing` after that, `new` if it never reported. `team_name` is the device's first Headwind
+group. `per_page` defaults to 100, capped at 500.
+
 `GET /api/v1/zephyrex/android/devices?page=N&per_page=100` returns
 `{"devices": [...]}`; a page shorter than per_page is the last. Fields per
 device, Fleet-host-like where they exist:

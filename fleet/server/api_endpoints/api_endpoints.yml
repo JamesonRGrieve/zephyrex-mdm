@@ -812,3 +812,7 @@
 - method: "GET"
   path: "/api/v1/fleet/scim/ResourceTypes"
   display_name: "Get SCIM resource types"
+# zephyrex-mdm
+- method: "GET"
+  path: "/api/v1/zephyrex/android/devices"
+  display_name: "List Android devices (Headwind)"
