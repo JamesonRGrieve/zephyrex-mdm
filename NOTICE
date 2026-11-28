@@ -1,0 +1,24 @@
+zephyrex-mdm
+Copyright (c) 2026 Zephyrex
+
+This repository is licensed under the GNU Affero General Public License,
+version 3 or (at your option) any later version (see LICENSE), except for the
+upstream components below, which keep their own licences and notices.
+
+fleet/  Fleet (https://github.com/fleetdm/fleet)
+        Copyright (c) 2020-present Fleet Device Management Inc
+        Copyright (c) 2017 Kolide
+        MIT Expat licence: fleet/LICENSE. Content under fleet/docs/ is
+        CC BY-SA 4.0 as stated there. Fleet's ee/ directory, which is under a
+        proprietary licence (ee/LICENSE), is not included in this repository
+        or its history. Bundled third-party components keep their licences,
+        among them NanoMDM (fleet/server/mdm/nanomdm/LICENSE), nanodep
+        (fleet/server/mdm/nanodep/LICENSE) and micromdm/scep
+        (fleet/server/mdm/scep/LICENSE).
+
+headwind/  Headwind MDM server (https://github.com/h-mdm/hmdm-server)
+        (c) 2021 Vsevolod A. Mayorov (https://h-mdm.com)
+        Apache License 2.0: headwind/LICENSE and headwind/NOTICE.
+
+Files we add or modify carry an SPDX-License-Identifier: AGPL-3.0-or-later
+header. Modified upstream files keep their upstream attribution.
