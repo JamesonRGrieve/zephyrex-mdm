@@ -1,9 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-//go:build zephyrex_ee
-
-// zephyrex-mdm: needs an extension for a paid feature (see docs/divergence.md).
-
 package service
 
 import (
@@ -15,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fleetdm/fleet/v4/ee/server/service/scep"
 	"github.com/fleetdm/fleet/v4/server/contexts/license"
+	"github.com/fleetdm/fleet/v4/server/extension"
 	"github.com/fleetdm/fleet/v4/server/fleet"
 	"github.com/fleetdm/fleet/v4/server/mock"
 	scep_mock "github.com/fleetdm/fleet/v4/server/mock/scep"
@@ -458,13 +454,13 @@ func TestMaybeExpandScriptFleetVariables(t *testing.T) {
 
 		// the message for each cause is covered by TestNDESChallengeErrorToDetail
 		t.Run("challenge failure is a failed run", func(t *testing.T) {
-			challengeErr := scep.NewNDESTransientError("NDES admin URL returned status 503")
+			challengeErr := errors.New("NDES admin URL returned status 503")
 			svc, ctx, _, calls := newNDESSvc(t, ndesCA, challengeErr)
 			expanded, failMsg, err := svc.maybeExpandScriptFleetVariables(ctx, host, "echo $FLEET_VAR_NDES_SCEP_CHALLENGE")
 			require.NoError(t, err)
 			require.Empty(t, expanded)
 			// scripts get the variant that doesn't promise a retry
-			require.Equal(t, scep.NDESChallengeErrorToScriptDetail(challengeErr), failMsg)
+			require.Equal(t, extension.NDESChallengeErrorToScriptDetail(challengeErr), failMsg)
 			require.Equal(t, 1, calls.fetches)
 		})
 
