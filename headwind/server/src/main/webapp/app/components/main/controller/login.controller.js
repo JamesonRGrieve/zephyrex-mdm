@@ -1,7 +1,8 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 <!-- Localization completed -->
 angular.module('headwind-kiosk')
     .controller('LoginController', function ($scope, $state, $rootScope, $timeout, authService, localization,
-                                             rebranding, getBrowserLanguage) {
+                                             rebranding, getBrowserLanguage, $http, $location) {
         $scope.login = {};
         $scope.transmitPassword = false;
 
@@ -23,6 +24,18 @@ angular.module('headwind-kiosk')
                 $scope.publicKey = response.data.publicKey;
             }
         });
+
+        // zephyrex-mdm: OIDC single sign-on
+        $scope.ssoEnabled = false;
+        $http.get('rest/public/sso/oidc/options').then(function (response) {
+            $scope.ssoEnabled = response.data && response.data.status === 'OK' && response.data.data.enabled;
+        });
+        if ($location.search().sso) {
+            $scope.errorMessage = 'Single sign-on failed: ' + $location.search().sso;
+        }
+        $scope.onSsoLogin = function () {
+            window.location.href = 'rest/public/sso/oidc/login';
+        };
 
         $scope.isIE = detectIE();
 

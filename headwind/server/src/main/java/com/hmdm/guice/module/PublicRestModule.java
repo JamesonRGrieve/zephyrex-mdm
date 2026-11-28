@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /*
  *
  * Headwind MDM: Open Source Android MDM Software
@@ -36,6 +38,7 @@ public class PublicRestModule extends ServletModule {
         this.filter("/rest/public/*").through(PublicIPFilter.class);
         this.serve("/files/*").with(DownloadFilesServlet.class);
         this.bind(AuthResource.class);
+        this.bind(com.zephyrex.hmdm.sso.OidcSsoResource.class); // zephyrex-mdm: OIDC single sign-on
         this.bind(JWTAuthResource.class);
         this.bind(PublicResource.class);
         this.bind(SyncResource.class);

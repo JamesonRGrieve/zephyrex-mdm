@@ -28,3 +28,13 @@ relative to the engine directory.
 | `server/service/svctest`, `integrationtest/android/suite.go` | wire ee services into test servers | wire `premium` hooks | cut-over |
 | Tests tagged `//go:build zephyrex_ee` (never set): `server/service` integration_mdm_scep, integration_certificate_authorities, integration_enterprise_calendar, integration_enterprise_software_{installers,batch,fma}, integration_software_titles, integration_apple_vpp_config, software_installers, middleware/auth/auth; `server/cron/calendar_cron`; `server/mdm/{scep/enrollment/enrollment,maintainedapps/sync,apple/profile_processor}`; `server/datastore/mysql/host_identity_scep`; `cmd/fleetctl` generate_gitops, generate_gitops_scriptsetup, gitops_enterprise_integration and gitops/software; `server/service` integration_android_certificate_templates; `server/service/testing_fma_utils_test.go` and `integration_mdm_setup_experience_fma_test.go` (moved out of testing_utils_test.go and integration_mdm_setup_experience_test.go; `createAndEnrollAndroidDevice` moved to untagged integration_android_enroll_helpers_test.go) | run | skipped | they exercise paid features or use ee test helpers; an extension that provides the feature re-enables them |
 | `server/service/testing_utils_test.go`, `integration_mdm_test.go` | wire ee services into the test servers | wire `extension`/`premium` | cut-over |
+
+## Headwind (`headwind/`)
+
+| Area | Upstream | Here | Why |
+|---|---|---|---|
+| `server/src/main/java/com/zephyrex/hmdm/sso/` (new) | no SSO in the Community edition | OpenID Connect sign-in for the console (Authentik): `/rest/public/sso/oidc/{options,login,callback}`, authorization code + PKCE, ID token verified with nimbus-jose-jwt (signature via JWKS, issuer, audience, expiry, nonce); matches an existing user by login or email; configured by `oidc.*` context parameters | operator: full SSO, one Authentik login for both engines |
+| `AuthResource.login` | opens the session inline | the post-authentication steps are `completeLogin(user, req, identityProviderVerified)`; SSO skips Headwind's own 2FA (the IdP does MFA) | SSO reuses the exact session setup |
+| `PublicRestModule` | | binds `OidcSsoResource` | wiring |
+| `server/pom.xml` | | adds `com.nimbusds:nimbus-jose-jwt` 9.37.3 (Apache-2.0) | ID token verification |
+| `login.html`, `login.controller.js` | password form only | "Sign in with SSO" button when SSO is configured; shows the SSO failure reason | SSO entry point |

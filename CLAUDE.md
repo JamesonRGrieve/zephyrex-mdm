@@ -84,8 +84,11 @@ reason. Keep it current in the same commit as the change.
 
 Builds and tests run on the build runner (`ssh -o BatchMode=yes
 jameson@192.168.5.137`), never on the desktop. Podman storage is job-local
-under /var/tmp. Fleet: Go per fleet/go.mod, frontend via yarn. Headwind: Maven
-(Java), see headwind/BUILD.txt.
+under /var/tmp. Fleet: Go per fleet/go.mod (golang:1.27.3), frontend via yarn.
+Headwind: Maven on JDK 11 (maven:3.9.9-eclipse-temurin-11; the target stays
+Java 8, but activemq 5.18 ships Java 11 class files, so JDK 8 cannot build it),
+see headwind/BUILD.txt. headwind/CLAUDE.md is upstream's and is overridden by
+this file where they differ (e.g. pushing is settled here).
 
 ## API contract
 

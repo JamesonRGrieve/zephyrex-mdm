@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /*
  *
  * Headwind MDM: Open Source Android MDM Software
@@ -140,6 +142,16 @@ public class AuthResource {
             return Response.ERROR();
         }
 
+        return completeLogin(user, req, false);
+    }
+
+    /**
+     * <p>Opens the session for an authenticated user and returns the account details.</p>
+     *
+     * <p>zephyrex-mdm: split out of {@link #login} so single sign-on can open the session the same way.
+     * When the identity provider has verified the user, Headwind's own two-factor step is skipped.</p>
+     */
+    public Response completeLogin(User user, HttpServletRequest req, boolean identityProviderVerified) {
         try {
             this.taskRunner.submitTask(() -> {
                 this.customerDAO.recordLastLoginTime(user.getCustomerId(), System.currentTimeMillis());
@@ -150,7 +162,7 @@ public class AuthResource {
 
             Settings settings = settingsDAO.getSettings(user.getCustomerId());
             if (settings != null) {
-                if (settings.isTwoFactor()) {
+                if (settings.isTwoFactor() && !identityProviderVerified) {
                     userSession.setAttribute(AuthFilter.twoFactorNeeded, "true");
                     user.setTwoFactor(true);
                 }
