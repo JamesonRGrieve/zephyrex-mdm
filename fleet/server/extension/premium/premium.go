@@ -101,6 +101,11 @@ var Hooks struct {
 	ReconcileAppStoreAppConfigurations func(ctx context.Context, ds fleet.Datastore, installer fleet.AppleMDMVPPInstaller, retries fleet.SoftwareInstallAttemptCounter, logger *slog.Logger) error
 }
 
+// HasServiceExtension reports whether a premium service wrapper is linked in.
+func HasServiceExtension() bool {
+	return Hooks.WrapService != nil
+}
+
 // WrapService returns the core service with paid features added, or unchanged.
 func WrapService(core fleet.Service, deps ServiceDeps) (fleet.Service, error) {
 	if Hooks.WrapService != nil {

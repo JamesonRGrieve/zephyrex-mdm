@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 package apiendpoints
 
 import (
@@ -101,6 +103,9 @@ func Validate(h http.Handler, featureRoutes ...FeatureRouteFunc) error {
 	var missing []string
 	for _, e := range apiEndpoints {
 		if _, ok := registered[e.Fingerprint()]; !ok {
+			if isExtensionServed(e.Path) { // zephyrex-mdm: optional, see extension.go
+				continue
+			}
 			missing = append(missing, e.Method+" "+e.Path)
 		}
 	}

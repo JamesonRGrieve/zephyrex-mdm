@@ -70,6 +70,13 @@ The core never imports a paid-feature implementation. Each feature is a hook:
 - `fleet/orbit/pkg/orbitext` and `fleet/cmd/fleetctl/fleetctl/extension.go`
   for the agent and the CLI.
 
+Without a premium extension the licence is always the free tier. Core code
+behind `lic.IsPremium()` calls `svc.EnterpriseOverrides`, which only the
+premium service wrapper sets, so `cmd/fleet` refuses to start with a premium
+licence and no wrapper. Tests that inject a premium licence (`TierPremium`)
+exercise paid features and fail here by design; don't patch the 52
+`EnterpriseOverrides` call sites to make them pass.
+
 An extension is a package that fills hooks from `init()` and is linked into a
 binary by a blank import in that binary's main package. Hook signatures come
 from the core's call sites; when a new upstream release adds an ee/ import,

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 package service
 
 import (
@@ -213,18 +215,26 @@ func (s *integrationSSOTestSuite) TestSSOLogin() {
 	// A new activity item for the failed SSO login is created.
 	checkNewFailedLoginActivity()
 
-	// users can't login if they don't have an account on free plans
-	// even if JIT provisioning is enabled
+	// zephyrex-mdm: upstream refuses JIT provisioning on free plans; this fork provisions the
+	// account (a global observer with SSO enabled). The user is removed and JIT turned off
+	// again so the rest of the test runs as upstream's.
 	ac, err := s.ds.AppConfig(context.Background())
 	require.NoError(t, err)
 	ac.SSOSettings.EnableJITProvisioning = true
 	err = s.ds.SaveAppConfig(context.Background(), ac)
 	require.NoError(t, err)
 	body = s.LoginSSOUser("sso_user", "user123#")
-	require.Contains(t, body, "/login?status=account_invalid")
-
-	// A new activity item for the failed SSO login is created.
-	checkNewFailedLoginActivity()
+	require.Contains(t, body, "Redirecting to Fleet at  ...")
+	jitUser, err := s.ds.UserByEmail(context.Background(), "sso_user@example.com")
+	require.NoError(t, err)
+	require.True(t, jitUser.SSOEnabled)
+	require.NotNil(t, jitUser.GlobalRole)
+	require.Equal(t, fleet.RoleObserver, *jitUser.GlobalRole)
+	require.NoError(t, s.ds.DeleteUser(context.Background(), jitUser.ID))
+	ac.SSOSettings.EnableJITProvisioning = false
+	require.NoError(t, s.ds.SaveAppConfig(context.Background(), ac))
+	// The JIT login added user_added_by_sso and user_logged_in activities.
+	newActivitiesCount += 2
 
 	// an user created by an admin without SSOEnabled can't log-in
 	params := fleet.UserPayload{
@@ -266,7 +276,8 @@ func (s *integrationSSOTestSuite) TestSSOLogin() {
 	})
 }
 
-func (s *integrationSSOTestSuite) TestSSOLoginDisallowedWithPremiumRoles() {
+// zephyrex-mdm: upstream asserts these roles are refused without a license (402); this fork allows them.
+func (s *integrationSSOTestSuite) TestSSOLoginAllowedWithPremiumRoles() {
 	t := s.T()
 
 	acResp := appConfigResponse{}
@@ -309,7 +320,7 @@ func (s *integrationSSOTestSuite) TestSSOLoginDisallowedWithPremiumRoles() {
 			require.NoError(t, err)
 
 			// Attempt to log in.
-			res := s.loginSSOUser("sso_user2", "user123#", "/api/v1/fleet/sso", http.StatusPaymentRequired)
+			res := s.loginSSOUser("sso_user2", "user123#", "/api/v1/fleet/sso", http.StatusOK)
 			t.Cleanup(func() {
 				res.Body.Close()
 			})

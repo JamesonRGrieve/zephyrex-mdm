@@ -671,6 +671,11 @@ func runServeCmd(cmd *cobra.Command, configManager configpkg.Manager, debug, dev
 		if err != nil {
 			initFatal(err, "initial Fleet Premium service")
 		}
+		// zephyrex-mdm: premium code paths call the extension's EnterpriseOverrides, so a premium
+		// license without the premium service extension would panic on first use.
+		if !premium.HasServiceExtension() {
+			initFatal(errors.New("premium license loaded but no premium service extension is linked in"), "initial Fleet Premium service")
+		}
 	}
 
 	instanceID, err := server.GenerateRandomText(64)

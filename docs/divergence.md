@@ -22,6 +22,9 @@ relative to the engine directory.
 | `server/service/calendar/calendar.go` | ee Google calendar | `extension.UserCalendar` | cut-over |
 | `server/mdm/maintainedapps/sync.go` `Hydrate` | parses ee manifest types | `extension.SelectMaintainedAppVersion` | cut-over; the manifest format is ee's |
 | `server/service/sessions.go` | Premium-only roles can't log in without a licence | allowed | operator: lift MIT-side licence gates |
+| `server/service/integration_sso_test.go` | `TestSSOLoginDisallowedWithPremiumRoles` expects 402 | `TestSSOLoginAllowedWithPremiumRoles` expects 200 | follows the lifted gate |
+| `server/api_endpoints` `Validate` (+ new extension.go) | every catalog endpoint must be registered, so startup panics without SCIM | SCIM catalog paths are optional | SCIM is an extension here; found by the integration bench |
+| `cmd/fleet/serve.go` | | refuses a premium licence when no premium service extension is linked | `EnterpriseOverrides` would be nil |
 | `server/service/users.go` | Premium-only roles can't be assigned without a licence | allowed | same |
 | `server/service/sso_jit.go` (new), `GetSSOUser` | JIT SSO user creation and role sync are Premium (ee) | in the core, from `sso_settings.enable_jit_provisioning` and the documented `FLEET_JIT_USER_ROLE_*` attributes | operator: lift MIT-side licence gates; full SSO |
 | `cmd/maintained-apps/`, `tools/software/fma-script-hashes/`, `orbit/cmd/fetch_cert/`, `tools/calendar/calendar.go`, five FMA workflows in `.github/workflows/` | developer tools for ee features | removed | they only drive ee code |
